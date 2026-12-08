@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
-import { ExternalLink, FolderOpen, Images, LayoutDashboard, LogOut, Inbox, PenLine, Settings as Cog, Sparkles, User } from 'lucide-react';
+import { ExternalLink, FileText, FolderOpen, Images, LayoutDashboard, LogOut, Inbox, PenLine, Settings as Cog, Sparkles, User } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useTitle } from '../lib/useTitle.js';
 import { ThemeSwitch } from '../site/parts.jsx';
 import { AdminProvider, useAdmin } from './store.jsx';
 import { Notice, ToastProvider } from './ui.jsx';
 import Overview from './overview.jsx';
-import { Journal, Projects, Services } from './collections.jsx';
+import { Cvs, Journal, Projects, Services } from './collections.jsx';
 import { About, Settings } from './profile.jsx';
 import Messages from './inbox.jsx';
 import Media from './media.jsx';
@@ -59,6 +59,7 @@ const NAV = [
   ['/admin/projects', 'Projects', FolderOpen],
   ['/admin/services', 'Services', Sparkles],
   ['/admin/about', 'About', User],
+  ['/admin/cv', 'CV', FileText],
   ['/admin/journal', 'Journal', PenLine],
   ['/admin/messages', 'Messages', Inbox],
   ['/admin/media', 'Media', Images],
@@ -104,6 +105,7 @@ function Shell({ onSignOut }) {
             <Route path="projects" element={<Projects />} />
             <Route path="services" element={<Services />} />
             <Route path="about" element={<About />} />
+            <Route path="cv" element={<Cvs />} />
             <Route path="journal" element={<Journal />} />
             <Route path="messages" element={<Messages />} />
             <Route path="media" element={<Media />} />

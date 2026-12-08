@@ -1,7 +1,7 @@
 import { useContent } from '../lib/content.jsx';
 import { useTitle } from '../lib/useTitle.js';
 import { paragraphs } from '../lib/util.js';
-import { Cta, PageSkeleton, SkillBar } from './parts.jsx';
+import { Cta, CvDownload, PageSkeleton, SkillBar } from './parts.jsx';
 
 export default function About() {
   const { content, loading } = useContent();
@@ -29,6 +29,9 @@ export default function About() {
               {paragraphs(about.bio).map((p, i) => (
                 <p key={i}>{p}</p>
               ))}
+              <div className="banner-actions" style={{ marginTop: 28 }}>
+                <CvDownload cvs={content.cvs} />
+              </div>
             </div>
             {about.focus?.length > 0 && (
               <div>

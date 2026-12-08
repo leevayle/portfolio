@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
+import { FileText } from 'lucide-react';
+import { api } from '../lib/api.js';
 import { ICONS, ServiceIcon } from '../lib/icons.jsx';
-import { slugify } from '../lib/util.js';
+import { formatBytes, slugify } from '../lib/util.js';
 import { ErrorSummary, Field, GalleryField, ImageField, Notice, StatusSelect, useDrawerClose } from './ui.jsx';
 
 // Shared behaviour for every edit panel: late validation, errors at the field,
@@ -244,6 +246,97 @@ export function CategoriesForm({ categories, usage, onSave, onDirty }) {
         <Failure message={fail} />
       </div>
       <Actions busy={busy} label="Save categories" />
+    </form>
+  );
+}
+
+/* ---------- CV ---------- */
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+const cvType = (f) => (f.type === 'application/pdf' || /\.pdf$/i.test(f.name) ? 'application/pdf' : /\.docx$/i.test(f.name) ? DOCX : '');
+
+export function CvForm({ item, onSave, onDirty }) {
+  const validate = (v) => ({
+    title: v.title.trim() ? '' : 'Name this version, for example Digital marketing.',
+    fileId: v.status === 'draft' || v.fileId ? '' : 'Upload the CV file, or set this version to Draft until it is ready.',
+  });
+  const uploaded = useRef([]); // files uploaded in this panel
+  const trash = useRef([]); // files that were replaced and can be deleted after saving
+  const input = useRef(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
+
+  const f = useItemForm(item, validate, async (v) => {
+    await onSave(v);
+    trash.current.forEach((id) => api.deleteCv(id).catch(() => {}));
+  }, onDirty);
+  const { d, set, errors, blur } = f;
+
+  const dropOld = () => {
+    if (!d.fileId) return;
+    if (uploaded.current.includes(d.fileId)) api.deleteCv(d.fileId).catch(() => {});
+    else if (d.fileId === item.fileId) trash.current.push(d.fileId);
+  };
+
+  async function pick(file) {
+    setProblem('');
+    const type = cvType(file);
+    if (!type) return setProblem('Choose a PDF or Word (.docx) file.');
+    setBusy(true);
+    try {
+      const { file: up } = await api.uploadCv(new File([file], file.name, { type }));
+      dropOld();
+      uploaded.current.push(up.id);
+      set('size')(up.size);
+      set('fileName')(up.name);
+      set('fileId')(up.id);
+    } catch (e) {
+      setProblem(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const remove = () => {
+    dropOld();
+    f.set('fileId')('');
+    f.set('fileName')('');
+    f.set('size')(0);
+  };
+
+  const msg = problem || errors.fileId;
+  return (
+    <form className="drawer-form" onSubmit={f.submit} noValidate>
+      <div className="drawer-body">
+        <ErrorSummary errors={errors} labels={{ title: 'Name', fileId: 'CV file' }} />
+        <Field label="Name" error={errors.title} hint="Visitors choose between your CVs by this name.">
+          {(p) => <input {...p} data-autofocus className="input" value={d.title} onChange={(e) => set('title')(e.target.value)} onBlur={blur('title')} />}
+        </Field>
+        <Field label="Short description" optional hint="Shown under the name in the download menu.">
+          {(p) => <input {...p} className="input" value={d.description} onChange={(e) => set('description')(e.target.value)} />}
+        </Field>
+        <div className="field" data-invalid={Boolean(msg)}>
+          <span className="label">CV file</span>
+          {d.fileId ? (
+            <div className="file-chip">
+              <FileText size={22} aria-hidden="true" />
+              <div><strong>{d.fileName}</strong><span>{formatBytes(d.size)}</span></div>
+            </div>
+          ) : (
+            <p className="field-hint">No file uploaded yet.</p>
+          )}
+          <div className="row wrap">
+            <button type="button" className="btn-a secondary" disabled={busy} onClick={() => input.current.click()}>
+              {busy ? 'Uploading…' : d.fileId ? 'Replace file' : 'Upload file'}
+            </button>
+            {d.fileId && <button type="button" className="btn-a ghost" onClick={remove}>Remove file</button>}
+          </div>
+          <input ref={input} type="file" accept=".pdf,.docx,application/pdf" hidden onChange={(e) => { const file = e.target.files[0]; e.target.value = ''; if (file) pick(file); }} />
+          <p className="field-hint">PDF or Word (.docx), up to 10 MB.</p>
+          {msg && <p className="field-error" role="alert">{msg}</p>}
+        </div>
+        <StatusSelect value={d.status} onChange={set('status')} />
+        <Failure message={f.fail} />
+      </div>
+      <Actions busy={f.busy || busy} label="Save CV" />
     </form>
   );
 }

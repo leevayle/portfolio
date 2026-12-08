@@ -44,7 +44,7 @@
 .nav-toggle { display: none; }
 
 @media (max-width: 860px) {
-  .nav { flex-wrap: wrap; padding: 10px 0; }
+  .nav { flex-wrap: wrap; padding-block: 10px; }
   .nav-toggle { display: inline-grid; }
   .nav-links {
     display: none;
@@ -342,3 +342,66 @@
 
 .page-head { padding: clamp(48px, 7vw, 88px) 0 clamp(28px, 4vw, 48px); }
 .page-head p { max-width: 36em; margin: 0; }
+
+/* ---------- CV download menu ---------- */
+.banner-actions { margin-top: 32px; min-height: 0; }
+.banner-actions:empty { display: none; }
+.cv { position: relative; display: inline-block; }
+.cv-trigger, .cv-single { gap: 10px; }
+.cv-chevron { transition: transform 0.25s ease; margin-left: 2px; }
+.cv[data-open='true'] .cv-chevron { transform: rotate(180deg); }
+.cv[data-open='true'] .cv-trigger { background: var(--inverse); color: var(--inverse-ink); }
+
+.cv-panel {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  left: 0;
+  width: min(380px, calc(100vw - 48px));
+  padding-top: 10px; /* invisible bridge so the menu stays open while the pointer moves down */
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(-8px);
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0s linear 0.2s;
+}
+.cv[data-open='true'] .cv-panel {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition-delay: 0s;
+}
+.cv-card { background: var(--surface); border: 1px solid var(--border); border-top: 3px solid var(--accent); box-shadow: var(--shadow); }
+.cv-hint { margin: 0; padding: 16px 20px 6px; font-size: 0.85rem; color: var(--text); }
+.cv-panel ul { list-style: none; margin: 0; padding: 0 8px 8px; }
+.cv-panel li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 12px;
+  border-top: 1px solid var(--border);
+}
+.cv-panel li:first-child { border-top: 0; }
+.cv-info { display: grid; gap: 1px; min-width: 0; line-height: 1.4; }
+.cv-info strong { font-family: var(--font-head); font-size: 1rem; color: var(--heading); }
+.cv-info span { font-size: 0.875rem; }
+.cv-info .cv-meta { font-size: 0.8rem; opacity: 0.9; }
+.cv-get {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 10px 14px;
+  border: 2px solid var(--heading);
+  color: var(--heading);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+.cv-get:hover { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+@media (max-width: 420px) {
+  .cv-panel li { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .cv-get { width: 100%; justify-content: center; }
+}

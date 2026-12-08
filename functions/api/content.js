@@ -13,6 +13,7 @@ export async function onRequestGet({ env }) {
     projects: live(doc.projects),
     services: live(doc.services),
     posts: live(doc.posts),
+    cvs: live(doc.cvs),
     about: { ...doc.about, experience: live(doc.about?.experience) },
   };
   return json({ content: out }, 200, { 'Cache-Control': 'public, max-age=20' });

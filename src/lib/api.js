@@ -50,6 +50,14 @@ export const api = {
     }),
   deleteMedia: (id) => send('DELETE', `/api/admin/media/${id}`),
 
+  uploadCv: (file) =>
+    request('/api/admin/cv', {
+      method: 'POST',
+      headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+      body: file,
+    }),
+  deleteCv: (id) => send('DELETE', `/api/admin/cv/${id}`),
+
   listMessages: () => request('/api/admin/messages'),
   markMessage: (id, read) => send('PATCH', `/api/admin/messages/${id}`, { read }),
   deleteMessage: (id) => send('DELETE', `/api/admin/messages/${id}`),

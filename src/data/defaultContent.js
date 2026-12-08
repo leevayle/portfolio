@@ -52,4 +52,9 @@ export const defaultContent = {
     ],
   },
   posts: [],
+  // One entry per CV version. Upload the files in the admin under CV.
+  cvs: [
+    { id: 'digital-marketing', title: 'Digital marketing', description: 'Campaigns, content and social media.', fileId: '', fileName: '', size: 0, status: 'published' },
+    { id: 'software-development', title: 'Software development', description: 'Web and app projects.', fileId: '', fileName: '', size: 0, status: 'published' },
+  ],
 };

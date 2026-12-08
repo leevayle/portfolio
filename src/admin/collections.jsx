@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { ImageIcon } from 'lucide-react';
+import { FileText, ImageIcon } from 'lucide-react';
 import { useAdmin } from './store.jsx';
 import ManageList from './ManageList.jsx';
-import { CategoriesForm, PostForm, ProjectForm, ServiceForm } from './forms.jsx';
+import { CategoriesForm, CvForm, PostForm, ProjectForm, ServiceForm } from './forms.jsx';
 import { Drawer, useToast } from './ui.jsx';
 import { ServiceIcon } from '../lib/icons.jsx';
-import { formatDate, uid } from '../lib/util.js';
+import { formatBytes, formatDate, uid } from '../lib/util.js';
 
 const Thumb = ({ src }) =>
   src ? <img className="thumb" src={src} alt="" /> : <span className="thumb empty"><ImageIcon size={18} aria-hidden="true" /></span>;
@@ -93,6 +93,27 @@ export function Journal() {
       meta={(i) => <span className="clamp">{i.excerpt || 'No summary'}</span>}
       searchText={(i) => `${i.title} ${i.excerpt}`}
       emptyBody="Write your first post to start the Journal."
+    />
+  );
+}
+
+export function Cvs() {
+  return (
+    <ManageList
+      collection="cvs"
+      title="CV"
+      intro="Upload a CV for each area of your work. Visitors pick one from the Download CV menu on your site. Only published versions with a file appear there."
+      noun="CV"
+      plural="CVs"
+      addLabel="Add CV"
+      addAt="end"
+      blank={() => ({ id: `new-${uid()}`, title: '', description: '', fileId: '', fileName: '', size: 0, status: 'published' })}
+      renderForm={(p) => <CvForm {...p} />}
+      thumb={() => <span className="thumb icon"><FileText size={22} aria-hidden="true" /></span>}
+      sub={(i) => i.description}
+      meta={(i) => (i.fileId ? `${i.fileName} · ${formatBytes(i.size)}` : <span className="warn-text">No file uploaded</span>)}
+      searchText={(i) => `${i.title} ${i.description} ${i.fileName}`}
+      emptyBody="Add a CV version, such as Digital marketing or Software development, and upload its file."
     />
   );
 }

@@ -1,6 +1,6 @@
 import { useContent } from '../lib/content.jsx';
 import { useTitle } from '../lib/useTitle.js';
-import { Cta, PageSkeleton, ProjectGrid, RotatingWords, Services } from './parts.jsx';
+import { Cta, CvDownload, PageSkeleton, ProjectGrid, RotatingWords, Services } from './parts.jsx';
 
 export default function Home() {
   const { content, loading } = useContent();
@@ -17,6 +17,9 @@ export default function Home() {
             <RotatingWords words={site.rotatingWords} />
           </h1>
           <p className="lead">{site.intro}</p>
+          <div className="banner-actions">
+            <CvDownload cvs={content.cvs} />
+          </div>
         </div>
       </section>
 

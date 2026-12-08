@@ -58,5 +58,6 @@ export function withDefaults(saved, defaults) {
     projects: saved.projects ?? defaults.projects,
     services: saved.services ?? defaults.services,
     posts: saved.posts ?? defaults.posts,
+    cvs: saved.cvs ?? defaults.cvs,
   };
 }

@@ -220,3 +220,9 @@ dialog.modal.wide { width: min(860px, 94vw); max-height: 90vh; }
 .login p { margin: 0; }
 .login-foot { display: flex; justify-content: space-between; align-items: center; }
 .login-foot a { text-decoration: underline; text-underline-offset: 3px; }
+
+.file-chip { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); background: var(--bg-alt); color: var(--accent-text); }
+.file-chip div { display: grid; min-width: 0; }
+.file-chip strong { color: var(--heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-chip span { color: var(--text); font-size: 0.85rem; }
+.warn-text { color: var(--warn); font-weight: 700; }

@@ -16,11 +16,13 @@ export default function Overview() {
   const rows = [
     ['Projects', '/admin/projects', count(doc.projects)],
     ['Services', '/admin/services', count(doc.services)],
+    ['CV versions', '/admin/cv', count(doc.cvs)],
     ['Journal posts', '/admin/journal', count(doc.posts)],
   ];
 
   const todo = [];
   if (!doc.site.email) todo.push(['Add your email so visitors can reach you.', '/admin/settings', 'Open settings']);
+  if (!doc.cvs.some((c) => c.fileId)) todo.push(['Upload your CV so visitors can download it.', '/admin/cv', 'Open CV']);
   if (!doc.about.photo) todo.push(['Add your photo to the About page.', '/admin/about', 'Open About']);
   if (doc.projects.some((p) => p.image.startsWith('/images/'))) {
     todo.push(['Replace the sample projects with your own work.', '/admin/projects', 'Open projects']);
@@ -51,7 +53,7 @@ export default function Overview() {
                 <th scope="row">{name}</th>
                 <td data-label="Published">{c.live}</td>
                 <td data-label="Drafts">{c.draft}</td>
-                <td><Link to={to}>Manage {name.toLowerCase()}</Link></td>
+                <td><Link to={to}>Manage<span className="sr-only"> {name}</span></Link></td>
               </tr>
             ))}
             <tr>

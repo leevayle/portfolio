@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Moon, Sun } from 'lucide-react';
+import { ChevronDown, Download, FileDown, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../lib/theme.jsx';
 import { ServiceIcon } from '../lib/icons.jsx';
+import { formatBytes } from '../lib/util.js';
 
 export function ThemeSwitch() {
   const { theme, toggle } = useTheme();
@@ -150,6 +151,91 @@ export function PageSkeleton() {
       <i />
       <i />
       <i />
+    </div>
+  );
+}
+
+// "Download CV" button. Hover or focus expands the list of CV versions, each with its own
+// download button. Tap or Enter toggles it on touch screens and keyboards.
+export function CvDownload({ cvs }) {
+  const list = cvs.filter((c) => c.fileId && c.status !== 'draft');
+  const [open, setOpen] = useState(false);
+  const wrap = useRef(null);
+  const timer = useRef(0);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => !wrap.current?.contains(e.target) && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+
+  if (!list.length) return null;
+
+  const canHover = () => matchMedia('(hover: hover)').matches;
+  const enter = () => {
+    clearTimeout(timer.current);
+    if (canHover()) setOpen(true);
+  };
+  const leave = () => {
+    if (!canHover()) return;
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(false), 160);
+  };
+
+  // One CV: no menu needed, the button downloads it directly.
+  if (list.length === 1) {
+    return (
+      <a className="btn btn-main cv-single" href={`/api/cv/${list[0].fileId}`} download>
+        <FileDown size={18} aria-hidden="true" /> Download CV
+      </a>
+    );
+  }
+
+  return (
+    <div
+      className="cv"
+      ref={wrap}
+      data-open={open}
+      onMouseEnter={enter}
+      onMouseLeave={leave}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') {
+          setOpen(false);
+          wrap.current?.querySelector('button')?.focus();
+        }
+      }}
+      onBlur={(e) => !wrap.current.contains(e.relatedTarget) && setOpen(false)}
+    >
+      <button
+        type="button"
+        className="btn btn-main cv-trigger"
+        aria-expanded={open}
+        aria-controls="cv-menu"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <FileDown size={18} aria-hidden="true" /> Download CV
+        <ChevronDown size={18} aria-hidden="true" className="cv-chevron" />
+      </button>
+      <div className="cv-panel" id="cv-menu" role="group" aria-label="Choose a CV to download">
+        <div className="cv-card">
+        <p className="cv-hint">Choose the CV that fits what you need</p>
+        <ul>
+          {list.map((c) => (
+            <li key={c.id}>
+              <div className="cv-info">
+                <strong>{c.title}</strong>
+                {c.description && <span>{c.description}</span>}
+                <span className="cv-meta">{/\.docx$/i.test(c.fileName) ? 'Word' : 'PDF'} · {formatBytes(c.size)}</span>
+              </div>
+              <a className="cv-get" href={`/api/cv/${c.fileId}`} download aria-label={`Download CV: ${c.title}`}>
+                <Download size={16} aria-hidden="true" /> Download
+              </a>
+            </li>
+          ))}
+        </ul>
+        </div>
+      </div>
     </div>
   );
 }

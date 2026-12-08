@@ -3,7 +3,7 @@
 A React portfolio with a built-in admin. Visitors see the public site. You sign in at `/admin` to add projects and photos, edit services, write posts, read contact messages and change your details. Everything runs on Cloudflare Pages, so there is no separate server to pay for or maintain.
 
 - **Public site:** Home, About, Portfolio (with filters), project pages, Journal (appears once you publish a post), Contact. Light and dark theme switch in the header.
-- **Admin (`/admin`):** Overview, Projects, Services, About, Journal, Messages, Media, Settings.
+- **Admin (`/admin`):** Overview, Projects, Services, About, CV, Journal, Messages, Media, Settings.
 - **Stack:** Vite + React, Cloudflare Pages Functions (`functions/`), Cloudflare KV for content and images.
 
 ## Deploy to Cloudflare Pages
@@ -38,6 +38,7 @@ Until step 4 is done the public site still works, using the built-in starter con
 - **Services, Journal:** same idea. Services appear in the Core services section. The Journal link shows in the menu once one post is Published.
 - **About:** photo, bio, skill bars and work experience. Empty sections stay off the site.
 - **Settings:** your name, the rotating headline phrases, contact details and social links.
+- **CV:** add one CV per area, for example Digital marketing and Software development, and upload a PDF or Word file for each. Visitors see a **Download CV** button on the home and About pages. Hovering it (or tapping on a phone) opens a menu where they pick a CV and press Download. With only one published CV the button downloads it directly. A version with no file, or set to Draft, is not shown and its file cannot be fetched. Replacing a file deletes the old one. Files can be up to 10 MB.
 - **Messages:** what visitors send from the contact form, kept for a year.
 - **Media:** every uploaded image. Images that are in use cannot be deleted.
 - Deleting a project, service or post can be undone from the message that appears for 10 seconds.
@@ -66,7 +67,7 @@ npm run dev:full     # builds, then runs Pages Functions + KV at http://localhos
 
 ```
 functions/api/        backend (login, content, media, contact, messages)
-src/site/             public pages
+src/site/             public pages (CV menu is in parts.jsx)
 src/admin/            admin screens
 src/data/defaultContent.js   starter content
 src/styles/           base.css (colours, light/dark), site.css, admin.css
