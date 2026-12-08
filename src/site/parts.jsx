@@ -106,7 +106,7 @@ export function Cta({ title }) {
   return (
     <section className="cta">
       <div className="container">
-        <div className="cta-band">
+        <div className="cta-band mt-20">
           <h3>{title}</h3>
           <Link className="btn btn-light" to="/contact">
             Contact me

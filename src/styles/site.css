@@ -188,7 +188,8 @@
 .footer ul a:hover { color: #fff; }
 
 /* ---------- CTA band ---------- */
-.cta { padding-bottom: clamp(56px, 8vw, 96px); }
+.cta { padding-bottom: clamp(56px, 8vw, 96px);
+       padding-top: clamp(28px, 4vw, 48px); }
 .cta-band {
   display: flex;
   flex-wrap: wrap;
