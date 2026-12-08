@@ -13,7 +13,7 @@ export default function Home() {
       <section className="banner">
         <div className="container">
           <h1>
-            I provide <br />
+            I handle <br />
             <RotatingWords words={site.rotatingWords} />
           </h1>
           <p className="lead">{site.intro}</p>
