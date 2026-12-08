@@ -30,7 +30,7 @@ A React portfolio with a built-in admin. Visitors see the public site. You sign 
 5. **Redeploy.** Bindings and variables only apply to new deployments. Deployments, the latest one, Retry deployment (or push any commit).
 6. **Sign in** at `https://your-site.pages.dev/admin`.
 
-Until step 4 is done the public site still works, using the built-in starter content. Only the admin and the contact form need the KV binding.
+Until step 4 is done the public site still works, using the built-in starter content. Only the admin and the contact form need the KV binding..
 
 ## Using the admin
 
