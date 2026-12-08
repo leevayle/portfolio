@@ -1,0 +1,128 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Mail, Trash2 } from 'lucide-react';
+import { api } from '../lib/api.js';
+import { ConfirmDialog, Drawer, Notice, useToast } from './ui.jsx';
+
+const when = (iso) =>
+  new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+export function useMessages() {
+  const [state, setState] = useState({ status: 'loading', items: [], error: '' });
+  const load = useCallback(() => {
+    setState((s) => ({ ...s, status: 'loading' }));
+    api.listMessages().then(
+      ({ items }) => setState({ status: 'ready', items, error: '' }),
+      (e) => setState({ status: 'error', items: [], error: e.message })
+    );
+  }, []);
+  useEffect(load, [load]);
+  return { ...state, setItems: (fn) => setState((s) => ({ ...s, items: fn(s.items) })), reload: load };
+}
+
+export default function Messages() {
+  const { status, items, error, setItems, reload } = useMessages();
+  const toast = useToast();
+  const [open, setOpen] = useState(null);
+  const [del, setDel] = useState(null);
+  const [pending, setPending] = useState(false);
+
+  async function view(m) {
+    setOpen(m);
+    if (!m.read) {
+      setItems((l) => l.map((x) => (x.id === m.id ? { ...x, read: true } : x)));
+      api.markMessage(m.id, true).catch(() => {});
+    }
+  }
+  async function markUnread(m) {
+    setItems((l) => l.map((x) => (x.id === m.id ? { ...x, read: false } : x)));
+    setOpen(null);
+    api.markMessage(m.id, false).catch(() => toast({ kind: 'error', message: 'Could not mark the message as unread.' }));
+  }
+  async function remove() {
+    setPending(true);
+    try {
+      await api.deleteMessage(del.id);
+      setItems((l) => l.filter((x) => x.id !== del.id));
+      toast({ message: `Message from ${del.name} deleted.` });
+      setDel(null);
+      setOpen(null);
+    } catch (e) {
+      toast({ kind: 'error', message: `Could not delete the message. ${e.message}` });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <>
+      <div className="page-title">
+        <div>
+          <h1>Messages</h1>
+          <p>Messages sent from the contact form on your site. They are kept for a year.</p>
+        </div>
+      </div>
+
+      {status === 'loading' && <p role="status">Loading messages…</p>}
+      {status === 'error' && (
+        <Notice kind="error" action={<button className="btn-a secondary" style={{ marginTop: 10 }} onClick={reload}>Try again</button>}>
+          <p><strong>Messages could not load.</strong> {error}</p>
+        </Notice>
+      )}
+      {status === 'ready' && items.length === 0 && (
+        <div className="empty-state">
+          <h2>No messages yet</h2>
+          <p>When someone uses the contact form on your site, their message shows up here.</p>
+        </div>
+      )}
+      {status === 'ready' && items.length > 0 && (
+        <ul className="messages">
+          {items.map((m) => (
+            <li key={m.id} data-unread={!m.read}>
+              <button type="button" onClick={() => view(m)}>
+                <span className="who">
+                  {!m.read && <span className="badge" data-kind="live">New</span>}
+                  <strong>{m.name}</strong>
+                </span>
+                <span className="subject">{m.subject || m.message.slice(0, 90)}</span>
+                <time dateTime={m.createdAt}>{when(m.createdAt)}</time>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Drawer open={Boolean(open)} title={open ? `Message from ${open.name}` : ''} onClose={() => setOpen(null)}>
+        {open && (
+          <div className="drawer-body">
+            <dl className="meta-list">
+              <div><dt>From</dt><dd>{open.name} &lt;{open.email}&gt;</dd></div>
+              {open.subject && <div><dt>Subject</dt><dd>{open.subject}</dd></div>}
+              <div><dt>Received</dt><dd>{when(open.createdAt)}</dd></div>
+            </dl>
+            <p className="message-body">{open.message}</p>
+            <div className="row wrap">
+              <a className="btn-a primary" href={`mailto:${open.email}?subject=${encodeURIComponent('Re: ' + (open.subject || 'Your message'))}`}>
+                <Mail size={16} aria-hidden="true" /> Reply by email
+              </a>
+              <button type="button" className="btn-a secondary" onClick={() => markUnread(open)}>Mark as unread</button>
+              <button type="button" className="btn-a ghost danger" onClick={() => setDel(open)}>
+                <Trash2 size={16} aria-hidden="true" /> Delete message
+              </button>
+            </div>
+          </div>
+        )}
+      </Drawer>
+
+      <ConfirmDialog
+        open={Boolean(del)}
+        title={del ? `Delete the message from ${del.name}?` : ''}
+        confirmLabel="Delete message"
+        pending={pending}
+        onCancel={() => setDel(null)}
+        onConfirm={remove}
+      >
+        <p>This permanently removes the message. It can't be restored.</p>
+      </ConfirmDialog>
+    </>
+  );
+}

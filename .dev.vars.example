@@ -1,0 +1,3 @@
+# Copy to .dev.vars for local testing with `npm run dev:full`. Never commit .dev.vars.
+ADMIN_PASSWORD=choose-a-password
+AUTH_SECRET=any-long-random-text
