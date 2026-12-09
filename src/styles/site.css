@@ -406,3 +406,5 @@
   .cv-panel li { flex-direction: column; align-items: flex-start; gap: 10px; }
   .cv-get { width: 100%; justify-content: center; }
 }
+
+.article .post-meta { margin: 0 0 8px; font-size: 0.9rem; line-height: 1.5; }

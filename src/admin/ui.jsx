@@ -180,7 +180,7 @@ export function Drawer({ open, title, onClose, dirty, children }) {
 }
 
 /* ---------- Confirm dialog (only for things that can't be undone) ---------- */
-export function ConfirmDialog({ open, title, children, confirmLabel, onConfirm, onCancel, pending }) {
+export function ConfirmDialog({ open, title, children, confirmLabel, cancelLabel = 'Keep it', pendingLabel = 'Deleting…', onConfirm, onCancel, pending }) {
   const ref = useRef(null);
   useEffect(() => {
     const d = ref.current;
@@ -194,9 +194,9 @@ export function ConfirmDialog({ open, title, children, confirmLabel, onConfirm, 
           <h2 id="confirm-title">{title}</h2>
           <div>{children}</div>
           <div className="row end">
-            <button type="button" className="btn-a secondary" onClick={onCancel} autoFocus>Keep it</button>
+            <button type="button" className="btn-a secondary" onClick={onCancel} autoFocus>{cancelLabel}</button>
             <button type="button" className="btn-a danger" disabled={pending} onClick={onConfirm}>
-              {pending ? 'Deleting…' : confirmLabel}
+              {pending ? pendingLabel : confirmLabel}
             </button>
           </div>
         </div>

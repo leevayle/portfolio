@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ExternalLink, FileText, FolderOpen, Images, LayoutDashboard, LogOut, Inbox, PenLine, Settings as Cog, Sparkles, User } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useTitle } from '../lib/useTitle.js';
@@ -9,7 +9,8 @@ import { Notice, ToastProvider } from './ui.jsx';
 import Overview from './overview.jsx';
 import { Cvs, Journal, Projects, Services } from './collections.jsx';
 import { About, Settings } from './profile.jsx';
-import Messages from './inbox.jsx';
+import Messages, { MessagesProvider, useMessages } from './inbox.jsx';
+import PostEditor from './PostEditor.jsx';
 import Media from './media.jsx';
 import '../styles/admin.css';
 
@@ -68,7 +69,14 @@ const NAV = [
 
 function Shell({ onSignOut }) {
   const { status, error, reload } = useAdmin();
-  useTitle('Admin');
+  const messages = useMessages();
+  const { pathname } = useLocation();
+  const unread = messages.items.filter((m) => !m.read).length;
+  const wide = /^\/admin\/journal\/.+/.test(pathname);
+
+  useEffect(() => {
+    document.title = `${unread ? `(${unread}) ` : ''}Admin · Leevayle`;
+  }, [unread]);
 
   return (
     <div className="admin">
@@ -81,7 +89,13 @@ function Shell({ onSignOut }) {
           <ul>
             {NAV.map(([to, label, Icon, end]) => (
               <li key={to}>
-                <NavLink to={to} end={end}><Icon size={18} aria-hidden="true" /> {label}</NavLink>
+                <NavLink to={to} end={end}>
+                  <Icon size={18} aria-hidden="true" /> {label}
+                  {to === '/admin/messages' && unread > 0 && (
+                    <span className="nav-badge" aria-hidden="true">{unread > 99 ? '99+' : unread}</span>
+                  )}
+                  {to === '/admin/messages' && unread > 0 && <span className="sr-only">, {unread} unread</span>}
+                </NavLink>
               </li>
             ))}
           </ul>
@@ -92,7 +106,7 @@ function Shell({ onSignOut }) {
         </div>
       </aside>
 
-      <main className="content" id="main">
+      <main className={`content${wide ? ' wide' : ''}`} id="main">
         {status === 'loading' && <p role="status">Loading your content…</p>}
         {status === 'error' && (
           <Notice kind="error" action={<button className="btn-a secondary" style={{ marginTop: 10 }} onClick={reload}>Try again</button>}>
@@ -107,6 +121,7 @@ function Shell({ onSignOut }) {
             <Route path="about" element={<About />} />
             <Route path="cv" element={<Cvs />} />
             <Route path="journal" element={<Journal />} />
+            <Route path="journal/:id" element={<PostEditor />} />
             <Route path="messages" element={<Messages />} />
             <Route path="media" element={<Media />} />
             <Route path="settings" element={<Settings />} />
@@ -167,7 +182,9 @@ export default function AdminApp() {
   return (
     <ToastProvider>
       <AdminProvider onSignedOut={signedOut}>
-        <Shell onSignOut={signOut} />
+        <MessagesProvider>
+          <Shell onSignOut={signOut} />
+        </MessagesProvider>
       </AdminProvider>
     </ToastProvider>
   );

@@ -9,7 +9,7 @@ export async function onRequestGet({ env }) {
 export async function onRequestPut({ request, env }) {
   let body;
   try {
-    body = await readJson(request, 900_000);
+    body = await readJson(request, 4_000_000);
   } catch {
     return fail(400, 'bad_request', 'The content could not be read or is too large.');
   }

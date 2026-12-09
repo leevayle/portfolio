@@ -1,0 +1,10 @@
+import { json, fail } from '../../_lib/http.js';
+
+// Public: one published journal post, including its body.
+export async function onRequestGet({ params, env }) {
+  if (!env.PORTFOLIO) return fail(404, 'not_found', 'Post not found.');
+  const doc = await env.PORTFOLIO.get('content', 'json');
+  const post = doc?.posts?.find((p) => p.id === params.id && p.status !== 'draft');
+  if (!post) return fail(404, 'not_found', 'Post not found.');
+  return json({ post }, 200, { 'Cache-Control': 'public, max-age=20' });
+}

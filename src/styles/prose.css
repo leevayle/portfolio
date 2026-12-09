@@ -1,0 +1,31 @@
+/* Article text. Used by the public post page, the preview and the editor, so what you write is what visitors see. */
+.prose { font-size: 1.1rem; line-height: 1.85; color: var(--text); overflow-wrap: anywhere; }
+.prose > *:first-child { margin-top: 0; }
+.prose p { margin: 0 0 1.25em; }
+.prose h2, .prose h3, .prose h4 { margin: 1.8em 0 0.6em; }
+.prose h2 { font-size: 1.8rem; }
+.prose h3 { font-size: 1.4rem; }
+.prose h4 { font-size: 1.15rem; }
+.prose a { color: var(--accent-text); text-decoration: underline; text-underline-offset: 3px; }
+.prose a:hover { color: var(--heading); }
+.prose strong { color: var(--heading); }
+.prose ul, .prose ol { margin: 0 0 1.25em; padding-left: 1.5em; }
+.prose li { margin: 0.3em 0; }
+.prose li > p { margin: 0; }
+.prose blockquote { margin: 1.6em 0; padding: 0.4em 0 0.4em 1.4em; border-left: 4px solid var(--accent); color: var(--heading); font-size: 1.2em; font-style: italic; }
+.prose blockquote p { margin: 0.4em 0; }
+.prose hr { border: 0; height: 1px; background: var(--border); margin: 2.4em 0; }
+.prose code { padding: 0.12em 0.4em; background: var(--bg-alt); border: 1px solid var(--border); font-size: 0.9em; }
+.prose pre { margin: 1.4em 0; padding: 16px 18px; background: var(--band); color: var(--band-ink); overflow-x: auto; line-height: 1.6; }
+.prose pre code { padding: 0; border: 0; background: none; color: inherit; font-size: 0.95rem; }
+.prose mark { background: #fde68a; color: #1b1d20; padding: 0.05em 0.2em; }
+.prose img, .prose video { display: block; max-width: 100%; height: auto; margin: 1.6em auto; background: var(--bg-alt); }
+.prose img[data-size='small'] { width: 40%; }
+.prose img[data-size='medium'] { width: 70%; }
+.prose video { width: 100%; }
+.prose .embed { position: relative; aspect-ratio: 16 / 9; margin: 1.6em 0; background: #000; }
+.prose .embed iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+@media (max-width: 600px) {
+  .prose { font-size: 1.05rem; }
+  .prose img[data-size='small'], .prose img[data-size='medium'] { width: 100%; }
+}

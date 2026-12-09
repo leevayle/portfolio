@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Mail, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { ConfirmDialog, Drawer, Notice, useToast } from './ui.jsx';
@@ -6,18 +6,41 @@ import { ConfirmDialog, Drawer, Notice, useToast } from './ui.jsx';
 const when = (iso) =>
   new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
-export function useMessages() {
+const MessagesContext = createContext(null);
+
+// Loads messages once for the whole admin so the sidebar badge, Overview and the
+// Messages page always agree. Refreshes every minute and when the tab regains focus.
+export function MessagesProvider({ children }) {
   const [state, setState] = useState({ status: 'loading', items: [], error: '' });
-  const load = useCallback(() => {
-    setState((s) => ({ ...s, status: 'loading' }));
+
+  const load = useCallback((quiet = false) => {
+    if (!quiet) setState((s) => ({ ...s, status: 'loading' }));
     api.listMessages().then(
       ({ items }) => setState({ status: 'ready', items, error: '' }),
-      (e) => setState({ status: 'error', items: [], error: e.message })
+      (e) => setState((s) => (quiet && s.status === 'ready' ? s : { status: 'error', items: [], error: e.message }))
     );
   }, []);
-  useEffect(load, [load]);
-  return { ...state, setItems: (fn) => setState((s) => ({ ...s, items: fn(s.items) })), reload: load };
+
+  useEffect(() => {
+    load();
+    const tick = setInterval(() => load(true), 60000);
+    const onVisible = () => document.visibilityState === 'visible' && load(true);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(tick);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [load]);
+
+  const value = {
+    ...state,
+    setItems: (fn) => setState((s) => ({ ...s, items: fn(s.items) })),
+    reload: () => load(),
+  };
+  return <MessagesContext.Provider value={value}>{children}</MessagesContext.Provider>;
 }
+
+export const useMessages = () => useContext(MessagesContext);
 
 export default function Messages() {
   const { status, items, error, setItems, reload } = useMessages();

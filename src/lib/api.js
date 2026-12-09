@@ -33,6 +33,7 @@ const send = (method, path, body) =>
 
 export const api = {
   publicContent: () => request('/api/content'),
+  getPost: (id) => request(`/api/post/${id}`),
   sendMessage: (m) => send('POST', '/api/contact', m),
 
   login: (password) => send('POST', '/api/login', { password }),
@@ -50,6 +51,12 @@ export const api = {
     }),
   deleteMedia: (id) => send('DELETE', `/api/admin/media/${id}`),
 
+  uploadVideo: (file) =>
+    request('/api/admin/video', {
+      method: 'POST',
+      headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+      body: file,
+    }),
   uploadCv: (file) =>
     request('/api/admin/cv', {
       method: 'POST',

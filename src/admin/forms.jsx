@@ -154,40 +154,6 @@ export function ServiceForm({ item, onSave, onDirty }) {
   );
 }
 
-/* ---------- Journal post ---------- */
-export function PostForm({ item, onSave, onDirty }) {
-  const validate = (v) => ({
-    title: v.title.trim() ? '' : 'Add a title for this post.',
-    body: v.body.trim() ? '' : 'Write the post, or set it to Draft and finish later.',
-  });
-  const f = useItemForm(item, (v) => (v.status === 'draft' ? { title: validate(v).title } : validate(v)), onSave, onDirty);
-  const { d, set, errors, blur } = f;
-
-  return (
-    <form className="drawer-form" onSubmit={f.submit} noValidate>
-      <div className="drawer-body">
-        <ErrorSummary errors={errors} labels={{ title: 'Title', body: 'Post' }} />
-        <Field label="Title" error={errors.title}>
-          {(p) => <input {...p} data-autofocus className="input" value={d.title} onChange={(e) => set('title')(e.target.value)} onBlur={blur('title')} />}
-        </Field>
-        <Field label="Date">
-          {(p) => <input {...p} className="input" type="date" value={d.date} onChange={(e) => set('date')(e.target.value)} />}
-        </Field>
-        <ImageField label="Cover image" optional value={d.cover} onChange={set('cover')} />
-        <Field label="Summary" optional hint="One or two sentences shown on the Journal page.">
-          {(p) => <textarea {...p} className="textarea" rows={3} value={d.excerpt} onChange={(e) => set('excerpt')(e.target.value)} />}
-        </Field>
-        <Field label="Post" error={errors.body} hint="Separate paragraphs with a blank line.">
-          {(p) => <textarea {...p} className="textarea" rows={12} value={d.body} onChange={(e) => set('body')(e.target.value)} onBlur={blur('body')} />}
-        </Field>
-        <StatusSelect value={d.status} onChange={set('status')} />
-        <Failure message={f.fail} />
-      </div>
-      <Actions busy={f.busy} label="Save post" />
-    </form>
-  );
-}
-
 /* ---------- Categories ---------- */
 export function CategoriesForm({ categories, usage, onSave, onDirty }) {
   const [rows, setRows] = useState(categories);

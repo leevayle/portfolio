@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { FileText, ImageIcon } from 'lucide-react';
 import { useAdmin } from './store.jsx';
 import ManageList from './ManageList.jsx';
-import { CategoriesForm, CvForm, PostForm, ProjectForm, ServiceForm } from './forms.jsx';
+import { CategoriesForm, CvForm, ProjectForm, ServiceForm } from './forms.jsx';
 import { Drawer, useToast } from './ui.jsx';
 import { ServiceIcon } from '../lib/icons.jsx';
 import { formatBytes, formatDate, uid } from '../lib/util.js';
@@ -87,7 +87,8 @@ export function Journal() {
       plural="posts"
       addLabel="Add post"
       blank={() => ({ id: `new-${uid()}`, title: '', date: new Date().toISOString().slice(0, 10), cover: '', excerpt: '', body: '', status: 'published' })}
-      renderForm={(p) => <PostForm {...p} />}
+      editPage="/admin/journal"
+      renderForm={() => null}
       thumb={(i) => <Thumb src={i.cover} />}
       sub={(i) => formatDate(i.date)}
       meta={(i) => <span className="clamp">{i.excerpt || 'No summary'}</span>}

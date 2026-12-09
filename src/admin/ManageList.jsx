@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useAdmin } from './store.jsx';
 import { Drawer, Status, useToast } from './ui.jsx';
@@ -8,7 +9,7 @@ import { move as moveItem, slugify } from '../lib/util.js';
 // reorder, and delete with undo.
 export default function ManageList({
   collection, title, intro, noun, plural, addLabel, addAt = 'start', blank, renderForm,
-  thumb, sub, meta, searchText, emptyBody, headerExtra,
+  thumb, sub, meta, searchText, emptyBody, headerExtra, editPage,
 }) {
   const { doc, save } = useAdmin();
   const toast = useToast();
@@ -83,9 +84,13 @@ export default function ManageList({
         </div>
         <div className="row wrap">
           {headerExtra}
-          <button type="button" className="btn-a primary" onClick={() => setEditing(blank())}>
-            <Plus size={16} aria-hidden="true" /> {addLabel}
-          </button>
+          {editPage ? (
+            <Link className="btn-a primary" to={`${editPage}/new`}><Plus size={16} aria-hidden="true" /> {addLabel}</Link>
+          ) : (
+            <button type="button" className="btn-a primary" onClick={() => setEditing(blank())}>
+              <Plus size={16} aria-hidden="true" /> {addLabel}
+            </button>
+          )}
         </div>
       </div>
 
@@ -93,7 +98,11 @@ export default function ManageList({
         <div className="empty-state">
           <h2>No {plural} yet</h2>
           <p>{emptyBody}</p>
-          <button type="button" className="btn-a primary" onClick={() => setEditing(blank())}>{addLabel}</button>
+          {editPage ? (
+            <Link className="btn-a primary" to={`${editPage}/new`}>{addLabel}</Link>
+          ) : (
+            <button type="button" className="btn-a primary" onClick={() => setEditing(blank())}>{addLabel}</button>
+          )}
         </div>
       ) : (
         <>
@@ -140,9 +149,15 @@ export default function ManageList({
                       <td data-label="Status"><Status value={item.status} /></td>
                       <td>
                         <div className="row end">
-                          <button type="button" className="btn-a secondary sm" onClick={() => setEditing(structuredClone(item))}>
-                            <Pencil size={14} aria-hidden="true" /> Edit<span className="sr-only"> {item.title}</span>
-                          </button>
+                          {editPage ? (
+                            <Link className="btn-a secondary sm" to={`${editPage}/${item.id}`}>
+                              <Pencil size={14} aria-hidden="true" /> Edit<span className="sr-only"> {item.title}</span>
+                            </Link>
+                          ) : (
+                            <button type="button" className="btn-a secondary sm" onClick={() => setEditing(structuredClone(item))}>
+                              <Pencil size={14} aria-hidden="true" /> Edit<span className="sr-only"> {item.title}</span>
+                            </button>
+                          )}
                           {reorder && (
                             <>
                               <button type="button" className="icon-btn" aria-label={`Move ${item.title} up`} disabled={idx === 0} onClick={() => move(item, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
@@ -161,9 +176,11 @@ export default function ManageList({
         </>
       )}
 
+      {!editPage && (
       <Drawer open={Boolean(editing)} title={isNew ? addLabel : `Edit ${noun}`} dirty={dirty} onClose={close}>
         {editing && renderForm({ item: editing, onSave: upsert, onDirty: setDirty })}
       </Drawer>
+      )}
     </>
   );
 }
