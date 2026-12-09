@@ -65,7 +65,7 @@ export default function Contact() {
       <section className="page-head">
         <div className="container">
           <h1>Contact</h1>
-          <p>Tell me about your project and I'll get back to you.</p>
+          <p>Tell me about your project and I'll get back to you. Ipromise 😊</p>
         </div>
       </section>
 
