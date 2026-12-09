@@ -408,3 +408,7 @@
 }
 
 .article .post-meta { margin: 0 0 8px; font-size: 0.9rem; line-height: 1.5; }
+
+.p404{
+  min-height: 65vh;
+}
