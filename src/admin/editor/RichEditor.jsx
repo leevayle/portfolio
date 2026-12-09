@@ -9,6 +9,7 @@ import Highlight from '@tiptap/extension-highlight';
 import TextAlign from '@tiptap/extension-text-align';
 import Placeholder from '@tiptap/extension-placeholder';
 import CharacterCount from '@tiptap/extension-character-count';
+import { Markdown } from 'tiptap-markdown';
 import {
   AlignCenter, AlignJustify, AlignLeft, AlignRight, Baseline, Bold, CodeXml, Film, Highlighter, ImagePlus, Italic,
   Link as LinkIcon, List, ListOrdered, Minus, Quote, Redo2, RemoveFormatting, SquareCode, Strikethrough, Underline as UnderlineIcon, Undo2,
@@ -96,6 +97,8 @@ export default function RichEditor({ value, onChange, onReady, invalid }) {
       Video,
       Placeholder.configure({ placeholder: 'Start writing your post. Use the toolbar to format text and add images or videos.' }),
       CharacterCount,
+      // Typing markdown (**bold**, ## heading, - list) formats as you type; pasted markdown is converted.
+      Markdown.configure({ html: true, transformPastedText: true, transformCopiedText: false, linkify: false }),
     ],
     content: toHtml(value),
     onCreate: ({ editor: e }) => onReady?.(e.getHTML()),
@@ -180,8 +183,28 @@ export default function RichEditor({ value, onChange, onReady, invalid }) {
 
       <EditorContent editor={editor} />
 
-      <div className="rte-foot" aria-live="off">
-        {words} {words === 1 ? 'word' : 'words'} · {Math.max(1, Math.round(words / 220))} min read
+      <div className="rte-foot">
+        <span>{words} {words === 1 ? 'word' : 'words'} · {Math.max(1, Math.round(words / 220))} min read</span>
+        <details className="rte-tips">
+          <summary>Markdown shortcuts</summary>
+          <div className="rte-tips-body">
+            <p>Type these and press Space (or the closing mark) to format as you write. Pasted markdown is converted too.</p>
+            <dl>
+              <dt><code>**bold**</code></dt><dd>Bold</dd>
+              <dt><code>*italic*</code> or <code>_italic_</code></dt><dd>Italic</dd>
+              <dt><code>~~strike~~</code></dt><dd>Strikethrough</dd>
+              <dt><code>==mark==</code></dt><dd>Highlight</dd>
+              <dt><code>`code`</code></dt><dd>Inline code</dd>
+              <dt><code>## </code> <code>### </code> <code>#### </code></dt><dd>Headings. The post title is already the main heading.</dd>
+              <dt><code>- </code> or <code>* </code></dt><dd>Bulleted list</dd>
+              <dt><code>1. </code></dt><dd>Numbered list</dd>
+              <dt><code>&gt; </code></dt><dd>Quote</dd>
+              <dt><code>```</code></dt><dd>Code block</dd>
+              <dt><code>---</code></dt><dd>Divider line</dd>
+            </dl>
+            <p>Shortcuts: Ctrl B bold, Ctrl I italic, Ctrl U underline, Ctrl Z undo.</p>
+          </div>
+        </details>
       </div>
 
       <LinkDialog open={linkOpen} editor={editor} onClose={() => setLinkOpen(false)} />

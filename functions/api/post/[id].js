@@ -6,5 +6,6 @@ export async function onRequestGet({ params, env }) {
   const doc = await env.PORTFOLIO.get('content', 'json');
   const post = doc?.posts?.find((p) => p.id === params.id && p.status !== 'draft');
   if (!post) return fail(404, 'not_found', 'Post not found.');
-  return json({ post }, 200, { 'Cache-Control': 'public, max-age=20' });
+  const { pending, ...visible } = post; // unpublished edits never go public
+  return json({ post: visible }, 200, { 'Cache-Control': 'public, max-age=20' });
 }

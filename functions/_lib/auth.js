@@ -1,8 +1,10 @@
-// Password login with a signed, HttpOnly session cookie. No third-party services.
+// Password login. Each sign-in creates a session record in KV, so every session can be
+// listed and revoked. The cookie holds a signed pointer to that record.
 
 const enc = new TextEncoder();
 const COOKIE = 'lv_session';
 const WEEK = 7 * 24 * 60 * 60;
+const TOUCH_EVERY_MS = 10 * 60 * 1000; // keep "last active" fresh without a KV write on every request
 
 const b64url = (buf) =>
   btoa(String.fromCharCode(...new Uint8Array(buf)))
@@ -11,13 +13,7 @@ const b64url = (buf) =>
     .replace(/=+$/, '');
 
 async function hmac(secret, data) {
-  const key = await crypto.subtle.importKey(
-    'raw',
-    enc.encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   return b64url(await crypto.subtle.sign('HMAC', key, enc.encode(data)));
 }
 
@@ -29,35 +25,68 @@ function same(a, b) {
 }
 
 const secretOf = (env) => env.AUTH_SECRET || env.ADMIN_PASSWORD;
-
 export const isConfigured = (env) => Boolean(env.ADMIN_PASSWORD);
 
 export async function passwordMatches(env, attempt) {
   // Compare HMAC digests so length and timing reveal nothing about the password.
-  const [a, b] = await Promise.all([
-    hmac('pw-check', String(attempt)),
-    hmac('pw-check', env.ADMIN_PASSWORD),
-  ]);
+  const [a, b] = await Promise.all([hmac('pw-check', String(attempt)), hmac('pw-check', env.ADMIN_PASSWORD)]);
   return same(a, b);
 }
 
-export async function sessionCookie(env, request) {
-  const exp = String(Math.floor(Date.now() / 1000) + WEEK);
-  const sig = await hmac(secretOf(env), exp);
-  const secure = new URL(request.url).hostname === 'localhost' ? '' : '; Secure';
-  return `${COOKIE}=${exp}.${sig}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${WEEK}${secure}`;
+const secureFlag = (request) => (new URL(request.url).hostname === 'localhost' ? '' : '; Secure');
+
+export async function createSession(env, request) {
+  const id = b64url(crypto.getRandomValues(new Uint8Array(16)));
+  const exp = Math.floor(Date.now() / 1000) + WEEK;
+  const now = new Date().toISOString();
+  const cf = request.cf || {};
+  const record = {
+    id,
+    createdAt: now,
+    lastSeen: now,
+    ip: request.headers.get('CF-Connecting-IP') || '',
+    ua: (request.headers.get('User-Agent') || '').slice(0, 300),
+    city: cf.city || '',
+    region: cf.region || '',
+    country: cf.country || '',
+  };
+  // The record is also stored as key metadata so the whole list can be read in one call.
+  await env.PORTFOLIO.put(`sess:${id}`, JSON.stringify(record), { expirationTtl: WEEK, metadata: record });
+  const sig = await hmac(secretOf(env), `${id}.${exp}`);
+  return `${COOKIE}=${id}.${exp}.${sig}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${WEEK}${secureFlag(request)}`;
 }
 
 export function clearCookie() {
   return `${COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`;
 }
 
-export async function isSignedIn(env, request) {
-  if (!isConfigured(env)) return false;
+function readCookie(request) {
   const cookie = request.headers.get('Cookie') || '';
   const match = cookie.split(/;\s*/).find((c) => c.startsWith(COOKIE + '='));
-  if (!match) return false;
-  const [exp, sig] = match.slice(COOKIE.length + 1).split('.');
-  if (!exp || !sig || Number(exp) < Date.now() / 1000) return false;
-  return same(sig, await hmac(secretOf(env), exp));
+  if (!match) return null;
+  const [id, exp, sig] = match.slice(COOKIE.length + 1).split('.');
+  return id && exp && sig ? { id, exp, sig } : null;
+}
+
+// Returns the session record when the cookie is genuine and the session has not been revoked.
+export async function getSession(env, request) {
+  if (!isConfigured(env) || !env.PORTFOLIO) return null;
+  const c = readCookie(request);
+  if (!c || Number(c.exp) < Date.now() / 1000) return null;
+  if (!same(c.sig, await hmac(secretOf(env), `${c.id}.${c.exp}`))) return null;
+
+  const record = await env.PORTFOLIO.get(`sess:${c.id}`, 'json');
+  if (!record) return null;
+
+  if (Date.now() - new Date(record.lastSeen).getTime() > TOUCH_EVERY_MS) {
+    record.lastSeen = new Date().toISOString();
+    const ttl = Math.max(60, Number(c.exp) - Math.floor(Date.now() / 1000));
+    await env.PORTFOLIO.put(`sess:${c.id}`, JSON.stringify(record), { expirationTtl: ttl, metadata: record });
+  }
+  return record;
+}
+
+export async function endSession(env, request) {
+  const c = readCookie(request);
+  if (c && env.PORTFOLIO) await env.PORTFOLIO.delete(`sess:${c.id}`);
 }

@@ -40,10 +40,10 @@ export default function ManageList({
         d[collection] = d[collection].filter((x) => x.id !== item.id);
       });
     } catch (e) {
-      return toast({ kind: 'error', message: `Could not delete “${item.title}”. ${e.message}` });
+      return toast({ kind: 'error', message: `Could not delete “${item.title || noun}”. ${e.message}` });
     }
     toast({
-      message: `${cap(noun)} “${item.title}” deleted.`,
+      message: `${cap(noun)} “${item.title || 'Untitled'}” deleted.`,
       action: {
         label: 'Undo',
         onClick: () =>
@@ -134,13 +134,14 @@ export default function ManageList({
                 {filtered.map((item) => {
                   const idx = items.findIndex((x) => x.id === item.id);
                   const reorder = !q.trim();
+                  const name = item.title || `Untitled ${noun}`;
                   return (
                     <tr key={item.id}>
                       <td>
                         <div className="cell-main">
                           {thumb(item)}
                           <div>
-                            <strong>{item.title}</strong>
+                            <strong>{name}</strong>
                             <span>{sub(item)}</span>
                           </div>
                         </div>
@@ -151,20 +152,20 @@ export default function ManageList({
                         <div className="row end">
                           {editPage ? (
                             <Link className="btn-a secondary sm" to={`${editPage}/${item.id}`}>
-                              <Pencil size={14} aria-hidden="true" /> Edit<span className="sr-only"> {item.title}</span>
+                              <Pencil size={14} aria-hidden="true" /> Edit<span className="sr-only"> {name}</span>
                             </Link>
                           ) : (
                             <button type="button" className="btn-a secondary sm" onClick={() => setEditing(structuredClone(item))}>
-                              <Pencil size={14} aria-hidden="true" /> Edit<span className="sr-only"> {item.title}</span>
+                              <Pencil size={14} aria-hidden="true" /> Edit<span className="sr-only"> {name}</span>
                             </button>
                           )}
                           {reorder && (
                             <>
-                              <button type="button" className="icon-btn" aria-label={`Move ${item.title} up`} disabled={idx === 0} onClick={() => move(item, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
-                              <button type="button" className="icon-btn" aria-label={`Move ${item.title} down`} disabled={idx === items.length - 1} onClick={() => move(item, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
+                              <button type="button" className="icon-btn" aria-label={`Move ${name} up`} disabled={idx === 0} onClick={() => move(item, -1)}><ArrowUp size={16} aria-hidden="true" /></button>
+                              <button type="button" className="icon-btn" aria-label={`Move ${name} down`} disabled={idx === items.length - 1} onClick={() => move(item, 1)}><ArrowDown size={16} aria-hidden="true" /></button>
                             </>
                           )}
-                          <button type="button" className="icon-btn danger" aria-label={`Delete ${item.title}`} onClick={() => remove(item)}><Trash2 size={16} aria-hidden="true" /></button>
+                          <button type="button" className="icon-btn danger" aria-label={`Delete ${name}`} onClick={() => remove(item)}><Trash2 size={16} aria-hidden="true" /></button>
                         </div>
                       </td>
                     </tr>

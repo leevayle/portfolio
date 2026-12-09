@@ -14,6 +14,8 @@ export const defaultContent = {
     location: '',
     socials: [],
     ctaTitle: 'Want to discuss a project?',
+    // Search and sharing. Managed in Admin, Settings.
+    seo: { url: '', title: '', description: '', image: '', noindex: false, googleVerification: '', bingVerification: '' },
   },
   categories: [
     { id: 'design', label: 'UI/UX Design' },

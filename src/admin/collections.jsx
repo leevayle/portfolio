@@ -91,7 +91,12 @@ export function Journal() {
       renderForm={() => null}
       thumb={(i) => <Thumb src={i.cover} />}
       sub={(i) => formatDate(i.date)}
-      meta={(i) => <span className="clamp">{i.excerpt || 'No summary'}</span>}
+      meta={(i) => (
+        <span className="clamp">
+          {i.excerpt || 'No summary'}
+          {i.pending && <span className="badge" data-kind="draft" style={{ marginLeft: 8 }}>Unpublished changes</span>}
+        </span>
+      )}
       searchText={(i) => `${i.title} ${i.excerpt}`}
       emptyBody="Write your first post to start the Journal."
     />

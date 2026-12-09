@@ -39,6 +39,9 @@ export const api = {
   login: (password) => send('POST', '/api/login', { password }),
   logout: () => send('POST', '/api/logout'),
   session: () => request('/api/admin/session'),
+  listSessions: () => request('/api/admin/sessions'),
+  revokeSession: (id) => send('DELETE', `/api/admin/sessions/${id}`),
+  revokeSessions: (scope) => send('DELETE', `/api/admin/sessions?scope=${scope}`),
   getContent: () => request('/api/admin/content'),
   saveContent: (content) => send('PUT', '/api/admin/content', { content }),
 

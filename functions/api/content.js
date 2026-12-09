@@ -13,7 +13,7 @@ export async function onRequestGet({ env }) {
     projects: live(doc.projects),
     services: live(doc.services),
     // Post bodies can be long, so they load one at a time from /api/post/:id.
-    posts: live(doc.posts).map(({ body, ...rest }) => rest),
+    posts: live(doc.posts).map(({ body, pending, ...rest }) => rest),
     cvs: live(doc.cvs),
     about: { ...doc.about, experience: live(doc.about?.experience) },
   };

@@ -15,7 +15,7 @@ export default function Journal() {
       <section className="page-head">
         <div className="container">
           <h1>Journal</h1>
-          <p>Notes and tips on design, marketing, video, code and photography.</p>
+          <p>Notes on design, marketing, video, code and photography.</p>
         </div>
       </section>
       <section style={{ paddingBottom: 'clamp(56px, 8vw, 100px)' }}>

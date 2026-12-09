@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { useAdmin } from './store.jsx';
 import { ErrorSummary, Field, ImageField, Notice, useToast } from './ui.jsx';
+import SessionsPanel from './sessions.jsx';
 import { safeHref, uid } from '../lib/util.js';
 
 function useDraft(source) {
@@ -188,12 +189,14 @@ export function Settings() {
   const s = usePageSave();
   const v = draft;
   const set = (k) => (val) => setDraft((d) => ({ ...d, [k]: val }));
+  const setSeo = (k) => (val) => setDraft((d) => ({ ...d, seo: { ...d.seo, [k]: val } }));
   const patch = (id, change) => setDraft((d) => ({ ...d, socials: d.socials.map((x) => (x.id === id ? { ...x, ...change } : x)) }));
 
   function validate() {
     const e = {};
     if (!v.name.trim()) e.name = 'Add the name shown in the header and footer.';
     if (v.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.email.trim())) e.email = 'Enter an address like name@example.com.';
+    if (v.seo.url.trim() && !/^https?:\/\/[^\s/]+\/?$/i.test(v.seo.url.trim())) e.seoUrl = 'Use just the web address, like https://leevayle.com, with no page after it.';
     v.socials.forEach((x, i) => {
       if (!x.label.trim() && !x.url.trim()) return;
       if (!x.label.trim()) e[`s-${x.id}`] = `Link ${i + 1} needs a name, for example Instagram.`;
@@ -214,6 +217,7 @@ export function Settings() {
         email: v.email.trim(),
         rotatingWords: v.rotatingWords.map((w) => w.trim()).filter(Boolean),
         socials: v.socials.filter((x) => x.label.trim() && x.url.trim()),
+        seo: { ...v.seo, url: v.seo.url.trim().replace(/\/+$/, ''), title: v.seo.title.trim(), description: v.seo.description.trim(), googleVerification: v.seo.googleVerification.trim(), bingVerification: v.seo.bingVerification.trim() },
       };
       await save((d) => { d.site = clean; });
       markSaved(clean);
@@ -224,7 +228,7 @@ export function Settings() {
   return (
     <form onSubmit={submit} noValidate className="page-form">
       <div className="page-title"><div><h1>Site settings</h1><p>Your name, home page headline, contact details and social links.</p></div></div>
-      <ErrorSummary errors={errors} labels={{ name: 'Name', email: 'Email' }} />
+      <ErrorSummary errors={errors} labels={{ name: 'Name', email: 'Email', seoUrl: 'Site address' }} />
 
       <section className="panel">
         <h2>Home page</h2>
@@ -279,6 +283,35 @@ export function Settings() {
           <Plus size={16} aria-hidden="true" /> Add link
         </button>
       </section>
+
+
+      <section className="panel">
+        <h2>Search and sharing</h2>
+        <p className="field-hint">Controls how your site looks in Google results and when a link is shared on social media.</p>
+        <Field label="Site address" optional error={errors.seoUrl} hint="Your final web address, for example https://leevayle.com. Used for the sitemap and for the links search engines list.">
+          {(p) => <input {...p} className="input" type="url" placeholder="https://" value={v.seo.url} onChange={(e) => setSeo('url')(e.target.value)} />}
+        </Field>
+        <Field label="Home page title" optional hint={`${v.seo.title.length} of 60 characters. Leave empty to use the default.`}>
+          {(p) => <input {...p} className="input" maxLength={90} value={v.seo.title} onChange={(e) => setSeo('title')(e.target.value)} />}
+        </Field>
+        <Field label="Home page description" optional hint={`${v.seo.description.length} of 160 characters. Shown under your title in search results.`}>
+          {(p) => <textarea {...p} className="textarea" rows={3} maxLength={300} value={v.seo.description} onChange={(e) => setSeo('description')(e.target.value)} />}
+        </Field>
+        <ImageField label="Share image" optional value={v.seo.image} onChange={setSeo('image')} hint="The picture shown when your site is shared. 1200 by 630 pixels works best." />
+        <label className="check"><input type="checkbox" checked={v.seo.noindex} onChange={(e) => setSeo('noindex')(e.target.checked)} /> Hide my site from search engines</label>
+        <p className="field-hint" style={{ marginTop: -8 }}>Turn this on while you are still building. Turn it off when you are ready to be found.</p>
+        <div className="two">
+          <Field label="Google Search Console code" optional hint="Only the code from the verification tag.">
+            {(p) => <input {...p} className="input" value={v.seo.googleVerification} onChange={(e) => setSeo('googleVerification')(e.target.value)} />}
+          </Field>
+          <Field label="Bing Webmaster code" optional>
+            {(p) => <input {...p} className="input" value={v.seo.bingVerification} onChange={(e) => setSeo('bingVerification')(e.target.value)} />}
+          </Field>
+        </div>
+        <p className="field-hint">Search engines read <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">/sitemap.xml</a> and <a href="/robots.txt" target="_blank" rel="noopener noreferrer">/robots.txt</a>. Readers can follow your Journal at <a href="/rss.xml" target="_blank" rel="noopener noreferrer">/rss.xml</a>. They update by themselves.</p>
+      </section>
+
+      <SessionsPanel />
 
       {s.fail && <Notice kind="error"><p><strong>Not saved.</strong> {s.fail} Your changes are still on this page.</p></Notice>}
       <SaveBar dirty={dirty} busy={s.busy} saved={s.saved} onDiscard={() => { discard(); setErrors({}); }} />

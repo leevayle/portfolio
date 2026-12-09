@@ -36,9 +36,10 @@ Until step 4 is done the public site still works, using the built-in starter con
 
 - **Projects:** add a cover image and optional extra images, a description, client, year and link. Reorder with the arrows. Status Draft hides an item from the public site.
 - **Services:** same idea. Services appear in the Core services section.
-- **Journal:** posts open in a full-page editor. The toolbar has headings, bold, italic, underline, strikethrough, inline code, text colour, highlight, alignment, bulleted and numbered lists, quotes, code blocks, divider lines and links. Add images from your library or by upload (with a description and a size), and videos either by pasting a YouTube or Vimeo link or by uploading an MP4 or WebM clip up to 20 MB. **Preview** opens a pop-up showing the post on the real site, switchable between Desktop and Mobile and between Light and Dark, before you publish. Set the status to Draft to keep a post hidden. Old plain-text posts open in the editor as normal paragraphs. The Journal link shows in the site menu once one post is Published.
+- **Journal:** posts open in a full-page editor. Your writing **autosaves as a draft** a couple of seconds after you stop typing. **Save draft** (Ctrl S, or ⌘ S on Mac) keeps it private; **Publish** (Ctrl Alt P, or ⌘ ⌥ P) makes it live. Editing an already published post saves your changes as a draft too, so visitors keep seeing the published version until you press **Publish changes**. Markdown works as you type (`**bold**`, `*italic*`, `## heading`, `- list`, `> quote`) and pasted markdown is converted. The toolbar has headings, bold, italic, underline, strikethrough, inline code, text colour, highlight, alignment, bulleted and numbered lists, quotes, code blocks, divider lines and links. Add images from your library or by upload (with a description and a size), and videos either by pasting a YouTube or Vimeo link or by uploading an MP4 or WebM clip up to 20 MB. **Preview** opens a pop-up showing the post on the real site, switchable between Desktop and Mobile and between Light and Dark, before you publish. Set the status to Draft to keep a post hidden. Old plain-text posts open in the editor as normal paragraphs. The Journal link shows in the site menu once one post is Published.
 - **About:** photo, bio, skill bars and work experience. Empty sections stay off the site.
-- **Settings:** your name, the rotating headline phrases, contact details and social links.
+- **Settings:** your name, the rotating headline phrases, contact details, social links, search and sharing settings, and **Active sessions**: every device signed in to the admin, with a button to sign out any one of them, all the others, or everywhere. Revoking can take up to a minute to reach every Cloudflare location.
+- **Overview:** a dashboard with unread messages, counts for projects, posts, services, CVs and images, what needs attention, a setup checklist, search visibility checks, storage and sessions.
 - **CV:** add one CV per area, for example Digital marketing and Software development, and upload a PDF or Word file for each. Visitors see a **Download CV** button on the home and About pages. Hovering it (or tapping on a phone) opens a menu where they pick a CV and press Download. With only one published CV the button downloads it directly. A version with no file, or set to Draft, is not shown and its file cannot be fetched. Replacing a file deletes the old one. Files can be up to 10 MB.
 - **Messages:** what visitors send from the contact form, kept for a year. The Messages link shows a red bubble with the number of unread messages, which also appears in the browser tab title. It refreshes every minute.
 - **Media:** every uploaded image. Images that are in use cannot be deleted.
@@ -52,6 +53,29 @@ Photos you upload are resized in your browser to at most 2000 px on the long sid
 ## Starter content to replace
 
 The six sample projects use the stock images from the original template. Replace them with your own work under Projects. The services, categories and skills are the template's, ready to edit. Experience, email, phone, location and social links start empty.
+
+## Getting found on Google
+
+The site already does the technical work for you. Each page gets its own title, description, social preview card and structured data from the server, `sitemap.xml`, `robots.txt` and `rss.xml` are generated from your content, and missing pages return a proper 404. What's left is a short checklist for you:
+
+1. **Use your own domain.** In Cloudflare, open your Pages project, Custom domains, and add one (for example `leevayle.com`). Then in the admin go to Settings, Search and sharing, and enter it as the Site address. Without this, links point at your `pages.dev` address.
+2. **Fill in Settings, Search and sharing.** Write a home page description (up to 160 characters) and add a share image (1200 by 630 pixels).
+3. **Add the site to Google Search Console** (search.google.com/search-console). Choose URL prefix, then HTML tag. Copy only the `content` value into Settings, Google Search Console code, save, and press Verify.
+4. **Submit your sitemap.** In Search Console, Sitemaps, enter `sitemap.xml`. Do the same at Bing Webmaster Tools (bing.com/webmasters), where you can import from Search Console.
+5. **Ask Google to look at your best pages.** In Search Console, paste a post address into the top bar and press Request indexing. New posts are usually found within days.
+6. **Make sure "Hide my site from search engines" is off** in Settings, Search and sharing.
+
+Writing posts that rank:
+
+- Use a clear title of 20 to 60 characters that contains the phrase people would search for, such as "How to build a brand identity for a small business".
+- Write the Search description yourself (70 to 160 characters). It is the text shown under your title in results. The editor shows a live preview and a checklist.
+- Use `##` headings to structure the post. The title is the main heading, so don't add another.
+- Add a description to every image (it also helps people using screen readers).
+- Aim for 300 words or more, link to your own projects and other posts, and keep the post's web address short and readable.
+- Share each post on your social profiles. Links from other sites are the strongest signal.
+- Check how a link will look when shared with the debuggers from Facebook, LinkedIn and X.
+
+Results take weeks, not hours. Search Console, Performance shows what people searched to find you. Switch on Cloudflare Web Analytics (free, no cookies) in your Cloudflare dashboard to see visits.
 
 ## Run it locally
 
@@ -80,6 +104,7 @@ public/               static files and sample images
 ## Notes
 
 - Uploaded videos are stored in KV like images, so keep them short. Use a YouTube or Vimeo embed for anything long.
+- Optional: set an environment variable `SITE_URL` (for example `https://leevayle.com`) in Cloudflare if you'd rather not set the Site address in the admin. The admin setting wins when both exist.
 - Free-plan KV allows 1,000 writes a day. Every save in the admin is one write, and each image upload is one write.
 - The session cookie is HttpOnly and lasts 7 days. Changing `AUTH_SECRET` signs everyone out.
 - To change the colours, edit the variables at the top of `src/styles/base.css`. The dark theme has its own set.

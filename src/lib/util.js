@@ -52,7 +52,7 @@ export function withDefaults(saved, defaults) {
   return {
     ...defaults,
     ...saved,
-    site: { ...defaults.site, ...saved.site },
+    site: { ...defaults.site, ...saved.site, seo: { ...defaults.site.seo, ...saved.site?.seo } },
     about: { ...defaults.about, ...saved.about },
     categories: saved.categories ?? defaults.categories,
     projects: saved.projects ?? defaults.projects,
@@ -60,4 +60,17 @@ export function withDefaults(saved, defaults) {
     posts: saved.posts ?? defaults.posts,
     cvs: saved.cvs ?? defaults.cvs,
   };
+}
+
+export function timeAgo(iso) {
+  const sec = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+  if (!Number.isFinite(sec)) return '';
+  if (sec < 60) return 'just now';
+  const min = Math.round(sec / 60);
+  if (min < 60) return `${min} min ago`;
+  const hr = Math.round(min / 60);
+  if (hr < 24) return `${hr} ${hr === 1 ? 'hour' : 'hours'} ago`;
+  const day = Math.round(hr / 24);
+  if (day < 30) return `${day} ${day === 1 ? 'day' : 'days'} ago`;
+  return formatDate(iso);
 }
