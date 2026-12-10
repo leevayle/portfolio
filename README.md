@@ -28,7 +28,7 @@ A React portfolio with a built-in admin. Visitors see the public site. You sign 
      - `ADMIN_PASSWORD`: the password you will sign in with. **At least 12 characters.**
      - `AUTH_SECRET`: a long random string. **At least 24 characters, and different from the password.** It signs your login session. The admin refuses to start if either is missing or too short.
    - Optional extras (see SECURITY.md): `TURNSTILE_SECRET`, `RESEND_API_KEY`, `NOTIFY_EMAIL`, `NOTIFY_FROM`, `SITE_URL`.
-5. **Redeploy.** Bindings and variables only apply to new deployments. Deployments, the latest one, Retry deployment (or push any commit).
+5. **Redeploy.** Bindings and variables only apply to new deployments. Deployments, the latest one, Retry deployment (or push any commit)..
 6. **Sign in** at `https://your-site.pages.dev/admin`.
 
 Until step 4 is done the public site still works, using the built-in starter content. Only the admin and the contact form need the KV binding.
