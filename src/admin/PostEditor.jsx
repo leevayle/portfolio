@@ -7,7 +7,12 @@ import RichEditor from './editor/RichEditor.jsx';
 import PreviewDialog from './PreviewDialog.jsx';
 import { slugify } from '../lib/util.js';
 
-const FIELDS = ['title', 'date', 'cover', 'excerpt', 'body', 'seoDescription'];
+const FIELDS = ['title', 'date', 'cover', 'excerpt', 'body', 'seoDescription', 'slug'];
+const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+const draftKey = (id) => `lv-draft:${id || 'new'}`;
+const readLocal = (id) => { try { return JSON.parse(localStorage.getItem(draftKey(id))); } catch { return null; } };
+const writeLocal = (id, working) => { try { localStorage.setItem(draftKey(id), JSON.stringify({ savedAt: Date.now(), working })); } catch { /* storage blocked */ } };
+const clearLocal = (id) => { try { localStorage.removeItem(draftKey(id)); } catch { /* storage blocked */ } };
 const pick = (p) => Object.fromEntries(FIELDS.map((k) => [k, p[k] ?? '']));
 const today = () => new Date().toISOString().slice(0, 10);
 const plain = (html) => String(html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
@@ -22,23 +27,36 @@ export default function PostEditor() {
   const { doc, save } = useAdmin();
   const toast = useToast();
   const navigate = useNavigate();
-  const record = id === 'new' ? null : doc.posts.find((p) => p.id === id);
+  const idRef = useRef(id === 'new' ? '' : id);
+  // While a post is being renamed the old address briefly disappears, so fall back to the current one.
+  const record = id === 'new' ? null : doc.posts.find((p) => p.id === id) || doc.posts.find((p) => p.id === idRef.current);
 
-  const [post, setPost] = useState(() => ({ ...pick({ date: today() }), ...(record ? pick({ ...record, ...(record.pending || {}) }) : {}) }));
+  const [post, setPost] = useState(() => ({ ...pick({ date: today() }), ...(record ? pick({ ...record, ...(record.pending || {}), slug: record.id }) : {}) }));
+  const [recovered, setRecovered] = useState(() => {
+    const local = readLocal(record?.id || '');
+    return local?.working && JSON.stringify(local.working) !== JSON.stringify(pick({ ...pick({ date: today() }), ...(record ? pick({ ...record, ...(record.pending || {}), slug: record.id }) : {}) })) ? local : null;
+  });
   const [saveState, setSaveState] = useState({ kind: 'idle', at: null, message: '' });
   const [errors, setErrors] = useState({});
   const [preview, setPreview] = useState(false);
   const [discardAsk, setDiscardAsk] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
+  const restoring = useRef(false);
 
   const postRef = useRef(post);
   postRef.current = post;
-  const idRef = useRef(record?.id || '');
   const base = useRef(JSON.stringify(pick(post)));
   const leaving = useRef(false);
   const timer = useRef(0);
+  const localTimer = useRef(0);
+  const lastPersist = useRef(0);
   const inflight = useRef(false);
+  const postsRef = useRef(doc.posts);
+  postsRef.current = doc.posts;
+  const liveRef = useRef(false);
 
   const live = record?.status === 'published';
+  liveRef.current = live;
   const pending = Boolean(record?.pending);
   const dirty = JSON.stringify(pick(post)) !== base.current;
   const blocker = useBlocker(({ currentLocation, nextLocation }) => !leaving.current && dirty && currentLocation.pathname !== nextLocation.pathname);
@@ -59,37 +77,55 @@ export default function PostEditor() {
     if (kind === 'draft' && snapshot === base.current) return true; // nothing new to save
     inflight.current = true;
     setSaveState((s) => ({ ...s, kind: 'saving' }));
-    const wasNew = !idRef.current;
-    if (wasNew) idRef.current = slugify(working.title.trim() || 'untitled');
-    const pid = idRef.current;
+    const { slug: wanted, ...content } = working;
+    const oldId = idRef.current;
+    if (wanted.trim() && !SLUG.test(wanted.trim())) {
+      inflight.current = false;
+      setSaveState({ kind: 'error', at: null, message: 'The web address can only use lowercase letters, numbers and hyphens.' });
+      return false;
+    }
+    let pid = oldId;
+    if (!oldId) pid = wanted.trim() || slugify(content.title.trim() || 'untitled');
+    else if (!liveRef.current && wanted.trim() && wanted.trim() !== oldId) pid = wanted.trim();
+    if (pid !== oldId && postsRef.current.some((x) => x.id === pid)) {
+      inflight.current = false;
+      setSaveState({ kind: 'error', at: null, message: 'Another post already uses that web address. Change it and save again.' });
+      return false;
+    }
+    idRef.current = pid;
     try {
       await save((d) => {
-        let rec = d.posts.find((x) => x.id === pid);
+        let rec = d.posts.find((x) => x.id === oldId);
         if (!rec) {
-          rec = { id: pid, status: 'draft', ...pick({}) };
+          rec = { id: pid, status: 'draft', title: '', date: '', cover: '', excerpt: '', body: '', seoDescription: '' };
           d.posts.unshift(rec);
         }
+        rec.id = pid;
         if (kind === 'publish') {
-          Object.assign(rec, working, { status: 'published' });
+          Object.assign(rec, content, { status: 'published' });
           delete rec.pending;
         } else if (rec.status === 'published') {
-          rec.pending = { ...working, savedAt: new Date().toISOString() };
+          rec.pending = { ...content, savedAt: new Date().toISOString() };
         } else {
-          Object.assign(rec, working);
+          Object.assign(rec, content);
           delete rec.pending;
         }
       });
-      base.current = snapshot;
+      base.current = JSON.stringify({ ...working, slug: pid });
+      lastPersist.current = Date.now();
+      clearLocal(oldId);
+      clearLocal(pid);
       setSaveState({ kind: 'saved', at: new Date(), message: '' });
       if (!auto) toast({ message: kind === 'publish' ? 'Post published.' : 'Draft saved.' });
-      if (wasNew) {
+      if (pid !== oldId) {
+        setPost((p) => ({ ...p, slug: pid }));
         leaving.current = true;
         navigate(`/admin/journal/${pid}`, { replace: true });
         setTimeout(() => (leaving.current = false), 50);
       }
       return true;
     } catch (e) {
-      if (wasNew) idRef.current = '';
+      idRef.current = oldId;
       setSaveState({ kind: 'error', at: null, message: e.message || 'Could not save.' });
       return false;
     } finally {
@@ -104,18 +140,47 @@ export default function PostEditor() {
     const e = {};
     if (!p.title.trim()) e.title = 'Add a title before publishing.';
     if (!hasContent(p.body)) e.body = 'Write the post before publishing, or keep saving it as a draft.';
+    const wanted = p.slug.trim();
+    if (wanted && !SLUG.test(wanted)) e.slug = 'Use lowercase letters, numbers and hyphens only.';
+    else if (wanted && wanted !== idRef.current && postsRef.current.some((x) => x.id === wanted)) e.slug = 'Another post already uses this web address.';
     setErrors(e);
     if (Object.keys(e).length) return false;
     return persist('publish');
   }, [persist]);
 
-  // Autosave as a draft a couple of seconds after you stop typing.
+  // A leftover browser copy that matches what is already saved is no longer needed.
+  useEffect(() => {
+    if (!recovered) clearLocal(idRef.current);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Autosave as a draft after you pause. Each save is one of Cloudflare's 1,000 free daily writes,
+  // so it waits for a real pause and never runs more than once every 20 seconds.
   useEffect(() => {
     if (!dirty) return undefined;
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => persist('draft', { auto: true }), 2500);
+    const wait = Math.max(10000, 20000 - (Date.now() - lastPersist.current));
+    timer.current = setTimeout(() => {
+      if (JSON.stringify(pick(postRef.current)) !== base.current) persist('draft', { auto: true });
+    }, wait);
     return () => clearTimeout(timer.current);
   }, [post]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Instant protection against a crashed tab: keep a copy in this browser while there are unsaved changes.
+  useEffect(() => {
+    if (!dirty) return undefined;
+    clearTimeout(localTimer.current);
+    localTimer.current = setTimeout(() => writeLocal(idRef.current, pick(postRef.current)), 700);
+    return () => clearTimeout(localTimer.current);
+  }, [post]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Save when you switch to another tab or app.
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden' && JSON.stringify(pick(postRef.current)) !== base.current) persist('draft', { auto: true });
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => document.removeEventListener('visibilitychange', onHide);
+  }, [persist]);
 
   // Keyboard shortcuts: Ctrl/Cmd+S saves a draft, Ctrl/Cmd+Alt+P publishes.
   const actions = useRef({});
@@ -194,11 +259,11 @@ export default function PostEditor() {
   const stateText =
     saveState.kind === 'saving' ? 'Saving…'
     : saveState.kind === 'error' ? 'Not saved'
-    : dirty ? 'Unsaved changes. Autosaves in a moment.'
+    : dirty ? 'Unsaved changes. Autosaves when you pause.'
     : pending ? 'Draft changes saved. Not live yet.'
     : live ? 'Published and up to date'
     : saveState.kind === 'saved' ? `Draft saved at ${at(saveState.at)}`
-    : record ? 'Draft' : 'New post';
+    : record ? 'All changes saved' : 'New post';
 
   const origin = (doc.site.seo?.url || location.origin).replace(/^https?:\/\//, '');
   const serpTitle = clip(post.title.trim() || 'Post title', 60);
@@ -225,7 +290,16 @@ export default function PostEditor() {
 
       <div className="editor-layout">
         <div className="editor-main">
-          <ErrorSummary errors={errors} labels={{ title: 'Title', body: 'Post' }} />
+          {recovered && (
+            <Notice kind="warn">
+              <p><strong>We found unsaved work from this browser.</strong> It was kept after the page closed before saving.</p>
+              <div className="row wrap" style={{ marginTop: 10 }}>
+                <button type="button" className="btn-a primary sm" onClick={() => { restoring.current = true; setPost(recovered.working); setEditorKey((k) => k + 1); setRecovered(null); }}>Restore it</button>
+                <button type="button" className="btn-a secondary sm" onClick={() => { clearLocal(idRef.current); setRecovered(null); }}>Discard it</button>
+              </div>
+            </Notice>
+          )}
+          <ErrorSummary errors={errors} labels={{ title: 'Title', body: 'Post', slug: 'Web address' }} />
           {saveState.kind === 'error' && <Notice kind="error"><p><strong>Not saved.</strong> {saveState.message} Your writing is still here.</p></Notice>}
           {live && pending && (
             <Notice kind="warn">
@@ -239,9 +313,11 @@ export default function PostEditor() {
           <div className="field" data-invalid={Boolean(errors.body)}>
             <span className="label">Post</span>
             <RichEditor
+              key={editorKey}
               value={post.body}
               invalid={Boolean(errors.body)}
               onReady={(html) => {
+                if (restoring.current) { restoring.current = false; setPost((p) => ({ ...p, body: html })); return; } // restored work stays unsaved
                 // The editor tidies the HTML it loads; treat that tidy version as the starting point.
                 base.current = JSON.stringify(pick({ ...postRef.current, body: html }));
                 setPost((p) => ({ ...p, body: html }));
@@ -258,7 +334,19 @@ export default function PostEditor() {
             <Field label="Date">
               {(p) => <input {...p} className="input" type="date" value={post.date} onChange={(e) => set('date')(e.target.value)} />}
             </Field>
-            {record && <p className="field-hint">Web address: <code>/journal/{record.id}</code></p>}
+            {live ? (
+              <p className="field-hint">Web address: <code>/journal/{record.id}</code> (fixed once published so links keep working)</p>
+            ) : (
+              <Field label="Web address" optional error={errors.slug} hint="Set it before you publish. Short, readable words help in search. It can't change after publishing.">
+                {(p) => (
+                  <div className="slug">
+                    <span aria-hidden="true">/journal/</span>
+                    <input {...p} className="input" placeholder="made-from-the-title" value={post.slug}
+                      onChange={(e) => set('slug')(e.target.value.toLowerCase().replace(/[^a-z0-9-]+/g, '-'))} />
+                  </div>
+                )}
+              </Field>
+            )}
             {live && (
               <div className="row wrap">
                 <a className="btn-a secondary sm" href={`/journal/${record.id}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} aria-hidden="true" /> View live post<span className="sr-only"> (opens in a new tab)</span></a>
@@ -306,7 +394,7 @@ export default function PostEditor() {
         confirmLabel="Discard changes"
         cancelLabel="Keep editing"
         onCancel={() => blocker.reset?.()}
-        onConfirm={() => blocker.proceed?.()}
+        onConfirm={() => { clearLocal(idRef.current); blocker.proceed?.(); }}
       >
         <p>This post has changes that haven't been saved yet. If you leave now they will be lost.</p>
       </ConfirmDialog>

@@ -30,10 +30,23 @@ export function clip(text, max = 155) {
   return t.slice(0, max - 1).replace(/\s+\S*$/, '') + '…';
 }
 
-export async function loadDoc(env) {
+// Reads the content document. Public pages share a 30 second edge cache so a busy (or attacked)
+// site does not spend a KV read on every request. Admin endpoints read KV directly.
+export async function loadDoc({ env, request, waitUntil }) {
   if (!env.PORTFOLIO) return null;
+  const key = request ? new Request(new URL('/__content-doc', request.url).href) : null;
   try {
-    return await env.PORTFOLIO.get('content', 'json');
+    if (key && typeof caches !== 'undefined') {
+      const hit = await caches.default.match(key);
+      if (hit) return await hit.json();
+    }
+    const doc = await env.PORTFOLIO.get('content', 'json');
+    if (key && typeof caches !== 'undefined') {
+      const put = caches.default.put(key, new Response(JSON.stringify(doc ?? null), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=30' } }));
+      if (waitUntil) waitUntil(put);
+      else await put;
+    }
+    return doc;
   } catch {
     return null;
   }
@@ -47,7 +60,5 @@ export function baseUrl(env, request, doc) {
 }
 
 export const absolute = (base, url) => (!url ? '' : /^https?:\/\//i.test(url) ? url : base + (url.startsWith('/') ? url : `/${url}`));
-
 export const isLive = (item) => item && item.status !== 'draft';
-
 export const jsonLd = (obj) => JSON.stringify(obj).replace(/</g, '\\u003c');

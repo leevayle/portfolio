@@ -6,7 +6,7 @@ export const defaultContent = {
   site: {
     name: 'Leevayle',
     role: 'Digital marketing, graphic design, video editing, software development and photography',
-    rotatingWords: ['Design solutions.', 'Creative ideas.', 'Professional content.'],
+    rotatingWords: ['design solutions.', 'creative ideas.', 'professional content.'],
     intro:
       "I'm Leevayle. I help people and brands get noticed through digital marketing, graphic design, video editing, software development and photography.",
     email: '',
@@ -14,6 +14,8 @@ export const defaultContent = {
     location: '',
     socials: [],
     ctaTitle: 'Want to discuss a project?',
+    availability: { show: false, text: 'Available for new projects' },
+    turnstileSiteKey: '',
     // Search and sharing. Managed in Admin, Settings.
     seo: { url: '', title: '', description: '', image: '', noindex: false, googleVerification: '', bingVerification: '' },
   },

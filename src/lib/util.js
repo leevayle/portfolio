@@ -52,7 +52,7 @@ export function withDefaults(saved, defaults) {
   return {
     ...defaults,
     ...saved,
-    site: { ...defaults.site, ...saved.site, seo: { ...defaults.site.seo, ...saved.site?.seo } },
+    site: { ...defaults.site, ...saved.site, seo: { ...defaults.site.seo, ...saved.site?.seo }, availability: { ...defaults.site.availability, ...saved.site?.availability } },
     about: { ...defaults.about, ...saved.about },
     categories: saved.categories ?? defaults.categories,
     projects: saved.projects ?? defaults.projects,

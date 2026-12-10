@@ -1,5 +1,12 @@
 import { json, fail } from '../../../_lib/http.js';
 
+export async function onRequestGet({ env }) {
+  const page = await env.PORTFOLIO.list({ prefix: 'vid:', limit: 1000 });
+  const items = page.keys.map((k) => ({ id: k.name.slice(4), url: `/api/video/${k.name.slice(4)}`, ...(k.metadata || {}) }));
+  items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  return json({ items });
+}
+
 const MAX_BYTES = 20 * 1024 * 1024; // KV stores up to 25 MB per file
 const TYPES = { 'video/mp4': 'mp4', 'video/webm': 'webm' };
 
@@ -25,6 +32,6 @@ export async function onRequestPost({ request, env }) {
     name = decodeURIComponent(request.headers.get('X-File-Name') || 'video').slice(0, 120);
   } catch {}
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  await env.PORTFOLIO.put(`vid:${id}`, bytes, { metadata: { name, type, size: bytes.byteLength } });
+  await env.PORTFOLIO.put(`vid:${id}`, bytes, { metadata: { name, type, size: bytes.byteLength, createdAt: new Date().toISOString() } });
   return json({ video: { id, url: `/api/video/${id}`, name, size: bytes.byteLength } }, 201);
 }

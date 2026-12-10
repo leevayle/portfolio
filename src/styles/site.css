@@ -412,3 +412,8 @@
 .p404{
   min-height: 65vh;
 }
+
+.avail { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 24px; padding: 6px 16px; border: 1px solid var(--border); font-size: 0.9rem; font-weight: 700; color: var(--heading); }
+.avail-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--success); }
+@media (prefers-reduced-motion: no-preference) { .avail-dot { animation: ping 2.2s ease-out infinite; } @keyframes ping { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--success) 55%, transparent); } 100% { box-shadow: 0 0 0 9px transparent; } } }
+:root[data-theme='dark'] .tile img, :root[data-theme='dark'] .project-hero, :root[data-theme='dark'] .prose img { filter: brightness(0.92); }

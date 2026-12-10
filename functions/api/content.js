@@ -1,10 +1,11 @@
 import { json, requireKV } from '../_lib/http.js';
+import { loadDoc } from '../_lib/seo.js';
 
 // Public endpoint: returns the live site content with drafts removed.
-export async function onRequestGet({ env }) {
-  const bad = requireKV(env);
+export async function onRequestGet(ctx) {
+  const bad = requireKV(ctx.env);
   if (bad) return json({ content: null });
-  const doc = await env.PORTFOLIO.get('content', 'json');
+  const doc = await loadDoc(ctx);
   if (!doc) return json({ content: null }, 200, { 'Cache-Control': 'public, max-age=20' });
 
   const live = (list) => (Array.isArray(list) ? list.filter((i) => i.status !== 'draft') : []);

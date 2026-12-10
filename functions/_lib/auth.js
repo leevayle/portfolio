@@ -4,13 +4,10 @@
 const enc = new TextEncoder();
 const COOKIE = 'lv_session';
 const WEEK = 7 * 24 * 60 * 60;
-const TOUCH_EVERY_MS = 10 * 60 * 1000; // keep "last active" fresh without a KV write on every request
+const TOUCH_EVERY_MS = 30 * 60 * 1000; // keep "last active" fresh without a KV write on every request
 
 const b64url = (buf) =>
-  btoa(String.fromCharCode(...new Uint8Array(buf)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
+  btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 async function hmac(secret, data) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
@@ -24,8 +21,15 @@ function same(a, b) {
   return diff === 0;
 }
 
-const secretOf = (env) => env.AUTH_SECRET || env.ADMIN_PASSWORD;
-export const isConfigured = (env) => Boolean(env.ADMIN_PASSWORD);
+// The admin refuses to run with a weak or missing setup, instead of quietly falling back.
+export function configProblem(env) {
+  if (!env.ADMIN_PASSWORD) return 'ADMIN_PASSWORD is not set for this project. See README step 4.';
+  if (env.ADMIN_PASSWORD.length < 12) return 'ADMIN_PASSWORD is too short. Use at least 12 characters.';
+  if (!env.AUTH_SECRET) return 'AUTH_SECRET is not set for this project. See README step 4.';
+  if (env.AUTH_SECRET.length < 24) return 'AUTH_SECRET is too short. Use at least 24 random characters.';
+  return '';
+}
+export const isConfigured = (env) => !configProblem(env);
 
 export async function passwordMatches(env, attempt) {
   // Compare HMAC digests so length and timing reveal nothing about the password.
@@ -52,7 +56,7 @@ export async function createSession(env, request) {
   };
   // The record is also stored as key metadata so the whole list can be read in one call.
   await env.PORTFOLIO.put(`sess:${id}`, JSON.stringify(record), { expirationTtl: WEEK, metadata: record });
-  const sig = await hmac(secretOf(env), `${id}.${exp}`);
+  const sig = await hmac(env.AUTH_SECRET, `${id}.${exp}`);
   return `${COOKIE}=${id}.${exp}.${sig}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${WEEK}${secureFlag(request)}`;
 }
 
@@ -73,7 +77,7 @@ export async function getSession(env, request) {
   if (!isConfigured(env) || !env.PORTFOLIO) return null;
   const c = readCookie(request);
   if (!c || Number(c.exp) < Date.now() / 1000) return null;
-  if (!same(c.sig, await hmac(secretOf(env), `${c.id}.${c.exp}`))) return null;
+  if (!same(c.sig, await hmac(env.AUTH_SECRET, `${c.id}.${c.exp}`))) return null;
 
   const record = await env.PORTFOLIO.get(`sess:${c.id}`, 'json');
   if (!record) return null;

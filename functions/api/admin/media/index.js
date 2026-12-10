@@ -3,6 +3,17 @@ import { json, fail } from '../../../_lib/http.js';
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif'];
 const MAX_BYTES = 8 * 1024 * 1024;
 
+// The first bytes of a real image file. Checked so a renamed file can't be uploaded as a picture.
+function looksLikeImage(type, b) {
+  const at = (i, ...v) => v.every((x, k) => b[i + k] === x);
+  if (type === 'image/jpeg') return at(0, 0xff, 0xd8, 0xff);
+  if (type === 'image/png') return at(0, 0x89, 0x50, 0x4e, 0x47);
+  if (type === 'image/gif') return at(0, 0x47, 0x49, 0x46, 0x38);
+  if (type === 'image/webp') return at(0, 0x52, 0x49, 0x46, 0x46) && at(8, 0x57, 0x45, 0x42, 0x50);
+  if (type === 'image/avif') return at(4, 0x66, 0x74, 0x79, 0x70);
+  return false;
+}
+
 export async function onRequestGet({ env }) {
   const items = [];
   let cursor;
@@ -26,6 +37,9 @@ export async function onRequestPost({ request, env }) {
   }
   const bytes = await request.arrayBuffer();
   if (bytes.byteLength === 0) return fail(400, 'empty', 'The file is empty.');
+  if (!looksLikeImage(type, new Uint8Array(bytes.slice(0, 16)))) {
+    return fail(415, 'bad_type', 'That file does not look like a real image.');
+  }
   if (bytes.byteLength > MAX_BYTES) {
     return fail(413, 'too_large', 'That image is over 8 MB. Resize it and try again.');
   }

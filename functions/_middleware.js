@@ -1,4 +1,6 @@
-import { DEFAULTS, absolute, baseUrl, clip, esc, isLive, jsonLd, loadDoc, plain } from './_lib/seo.js';
+import { DEFAULTS, absolute, baseUrl, clip, esc, isLive, jsonLd, loadDoc } from './_lib/seo.js';
+import { describeError } from './_lib/http.js';
+import { secure } from './_lib/security.js';
 
 const STATIC = {
   '/about': (n) => ({ title: `About · ${n}` }),
@@ -104,8 +106,14 @@ function tags(m, site, base) {
   return out.join('\n');
 }
 
-export async function onRequest({ request, env, next }) {
-  const res = await next();
+async function handle(ctx) {
+  const { request, env } = ctx;
+  let res;
+  try {
+    res = await ctx.next();
+  } catch (e) {
+    return new URL(request.url).pathname.startsWith('/api/') ? describeError(e) : new Response('Something went wrong.', { status: 500 });
+  }
   const url = new URL(request.url);
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 
@@ -117,7 +125,7 @@ export async function onRequest({ request, env, next }) {
     return r;
   }
 
-  const doc = await loadDoc(env);
+  const doc = await loadDoc(ctx);
   const site = { ...DEFAULTS, ...(doc?.site || {}) };
   const base = baseUrl(env, request, doc);
   const m = describe(path, doc, base);
@@ -128,4 +136,8 @@ export async function onRequest({ request, env, next }) {
     .on('head', { element(e) { e.append(tags(m, site, base), { html: true }); } })
     .on('div#root', { element(e) { if (m.rootHtml) e.setInnerContent(m.rootHtml, { html: true }); } })
     .transform(new Response(res.body, { status: m.status, headers: res.headers }));
+}
+
+export async function onRequest(ctx) {
+  return secure(await handle(ctx), ctx.request);
 }

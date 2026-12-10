@@ -1,3 +1,11 @@
 # Copy to .dev.vars for local testing with `npm run dev:full`. Never commit .dev.vars.
-ADMIN_PASSWORD=choose-a-password
-AUTH_SECRET=any-long-random-text
+# The admin refuses to start with a short password or secret.
+ADMIN_PASSWORD=choose-a-password-of-12-or-more-characters
+AUTH_SECRET=any-long-random-text-of-24-or-more-characters
+
+# Optional
+# TURNSTILE_SECRET=
+# RESEND_API_KEY=
+# NOTIFY_EMAIL=you@example.com
+# NOTIFY_FROM=Portfolio <onboarding@resend.dev>
+# SITE_URL=https://example.com

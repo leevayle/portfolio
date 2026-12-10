@@ -3,6 +3,7 @@ import { Plus } from 'lucide-react';
 import { useAdmin } from './store.jsx';
 import { ErrorSummary, Field, ImageField, Notice, useToast } from './ui.jsx';
 import SessionsPanel from './sessions.jsx';
+import BackupPanel from './backup.jsx';
 import { safeHref, uid } from '../lib/util.js';
 
 function useDraft(source) {
@@ -190,6 +191,7 @@ export function Settings() {
   const v = draft;
   const set = (k) => (val) => setDraft((d) => ({ ...d, [k]: val }));
   const setSeo = (k) => (val) => setDraft((d) => ({ ...d, seo: { ...d.seo, [k]: val } }));
+  const setAvail = (k) => (val) => setDraft((d) => ({ ...d, availability: { ...d.availability, [k]: val } }));
   const patch = (id, change) => setDraft((d) => ({ ...d, socials: d.socials.map((x) => (x.id === id ? { ...x, ...change } : x)) }));
 
   function validate() {
@@ -217,6 +219,8 @@ export function Settings() {
         email: v.email.trim(),
         rotatingWords: v.rotatingWords.map((w) => w.trim()).filter(Boolean),
         socials: v.socials.filter((x) => x.label.trim() && x.url.trim()),
+        turnstileSiteKey: v.turnstileSiteKey.trim(),
+        availability: { show: v.availability.show, text: v.availability.text.trim() || 'Available for new projects' },
         seo: { ...v.seo, url: v.seo.url.trim().replace(/\/+$/, ''), title: v.seo.title.trim(), description: v.seo.description.trim(), googleVerification: v.seo.googleVerification.trim(), bingVerification: v.seo.bingVerification.trim() },
       };
       await save((d) => { d.site = clean; });
@@ -244,6 +248,12 @@ export function Settings() {
         <Field label="Call to action" hint="The line above the Contact me button.">
           {(p) => <input {...p} className="input" value={v.ctaTitle} onChange={(e) => set('ctaTitle')(e.target.value)} />}
         </Field>
+        <label className="check"><input type="checkbox" checked={v.availability.show} onChange={(e) => setAvail('show')(e.target.checked)} /> Show an availability badge on the home page</label>
+        {v.availability.show && (
+          <Field label="Badge text" hint="For example “Available for new projects”.">
+            {(p) => <input {...p} className="input" maxLength={80} value={v.availability.text} onChange={(e) => setAvail('text')(e.target.value)} />}
+          </Field>
+        )}
       </section>
 
       <section className="panel">
@@ -259,6 +269,14 @@ export function Settings() {
         </div>
         <Field label="Location" optional>
           {(p) => <input {...p} className="input" value={v.location} onChange={(e) => set('location')(e.target.value)} />}
+        </Field>
+      </section>
+
+      <section className="panel">
+        <h2>Spam protection</h2>
+        <p className="field-hint">Adds Cloudflare Turnstile (a free, privacy-friendly check) to your contact form. Create a widget in Cloudflare, paste its Site key here, and add its Secret key to your project as <code>TURNSTILE_SECRET</code>. SECURITY.md has the steps. Leave empty to turn it off.</p>
+        <Field label="Turnstile site key" optional>
+          {(p) => <input {...p} className="input" autoComplete="off" value={v.turnstileSiteKey} onChange={(e) => set('turnstileSiteKey')(e.target.value)} />}
         </Field>
       </section>
 
@@ -311,6 +329,7 @@ export function Settings() {
         <p className="field-hint">Search engines read <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">/sitemap.xml</a> and <a href="/robots.txt" target="_blank" rel="noopener noreferrer">/robots.txt</a>. Readers can follow your Journal at <a href="/rss.xml" target="_blank" rel="noopener noreferrer">/rss.xml</a>. They update by themselves.</p>
       </section>
 
+      <BackupPanel />
       <SessionsPanel />
 
       {s.fail && <Notice kind="error"><p><strong>Not saved.</strong> {s.fail} Your changes are still on this page.</p></Notice>}

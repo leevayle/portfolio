@@ -12,6 +12,9 @@ export default function Home() {
     <>
       <section className="banner">
         <div className="container">
+          {site.availability?.show && (
+            <p className="avail"><span className="avail-dot" aria-hidden="true" />{site.availability.text}</p>
+          )}
           <h1>
             I handle <br />
             <RotatingWords words={site.rotatingWords} />

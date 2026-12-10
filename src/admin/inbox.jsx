@@ -9,7 +9,7 @@ const when = (iso) =>
 const MessagesContext = createContext(null);
 
 // Loads messages once for the whole admin so the sidebar badge, Overview and the
-// Messages page always agree. Refreshes every minute and when the tab regains focus.
+// Messages page always agree. Refreshes every 5 minutes and when the tab regains focus.
 export function MessagesProvider({ children }) {
   const [state, setState] = useState({ status: 'loading', items: [], error: '' });
 
@@ -23,7 +23,8 @@ export function MessagesProvider({ children }) {
 
   useEffect(() => {
     load();
-    const tick = setInterval(() => load(true), 60000);
+    // Every list call counts against Cloudflare's free daily limit, so check gently and only while the tab is visible.
+    const tick = setInterval(() => document.visibilityState === 'visible' && load(true), 5 * 60 * 1000);
     const onVisible = () => document.visibilityState === 'visible' && load(true);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -51,6 +52,10 @@ export default function Messages() {
 
   async function view(m) {
     setOpen(m);
+    if (m.partial) {
+      // The list only carries a preview; fetch the whole message when it is opened.
+      api.getMessage(m.id).then(({ item }) => setOpen((cur) => (cur && cur.id === m.id ? { ...cur, ...item, partial: false } : cur)), () => {});
+    }
     if (!m.read) {
       setItems((l) => l.map((x) => (x.id === m.id ? { ...x, read: true } : x)));
       api.markMessage(m.id, true).catch(() => {});

@@ -1,7 +1,8 @@
 import { baseUrl, clip, esc, isLive, loadDoc } from './_lib/seo.js';
 
-export async function onRequestGet({ request, env }) {
-  const doc = await loadDoc(env);
+export async function onRequestGet(ctx) {
+  const { request, env } = ctx;
+  const doc = await loadDoc(ctx);
   const base = baseUrl(env, request, doc);
   const name = doc?.site?.name || 'Leevayle';
   const posts = (doc?.posts || []).filter(isLive).sort((a, b) => (b.date || '').localeCompare(a.date || '')).slice(0, 30);

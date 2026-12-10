@@ -25,12 +25,17 @@ A React portfolio with a built-in admin. Visitors see the public site. You sign 
 4. **Connect the admin.** Open your Pages project, Settings:
    - Bindings, Add, KV namespace. Variable name must be exactly `PORTFOLIO`. Choose the namespace from step 3. Add it for Production (and Preview if you use previews).
    - Variables and Secrets, Add (type Secret):
-     - `ADMIN_PASSWORD`: the password you will sign in with.
-     - `AUTH_SECRET`: a long random string (30+ characters). It signs your login session.
+     - `ADMIN_PASSWORD`: the password you will sign in with. **At least 12 characters.**
+     - `AUTH_SECRET`: a long random string. **At least 24 characters, and different from the password.** It signs your login session. The admin refuses to start if either is missing or too short.
+   - Optional extras (see SECURITY.md): `TURNSTILE_SECRET`, `RESEND_API_KEY`, `NOTIFY_EMAIL`, `NOTIFY_FROM`, `SITE_URL`.
 5. **Redeploy.** Bindings and variables only apply to new deployments. Deployments, the latest one, Retry deployment (or push any commit).
 6. **Sign in** at `https://your-site.pages.dev/admin`.
 
 Until step 4 is done the public site still works, using the built-in starter content. Only the admin and the contact form need the KV binding.
+
+## Keeping it secure
+
+Read **SECURITY.md** once after your first deploy. It lists what the code already protects and the free Cloudflare and GitHub settings to switch on (Access in front of the admin, a rate-limit rule, Turnstile, 2FA). Those dashboard steps are what make the biggest difference.
 
 ## Using the admin
 
@@ -88,7 +93,13 @@ To test the admin locally, copy `.dev.vars.example` to `.dev.vars`, then:
 
 ```
 npm run dev:full     # builds, then runs Pages Functions + KV at http://localhost:8788
+npm test             # unit tests
+npm run check        # tests, build and a dependency security audit (this also runs on GitHub)
 ```
+
+## Backups
+
+Settings, Backup and restore downloads everything you've written as one file and can restore from it or from the automatic daily copies (kept 30 days). Images, CV files and videos are stored separately. Settings, Media lists unused videos and CV files so you can delete them.
 
 ## Project layout
 
@@ -106,5 +117,8 @@ public/               static files and sample images
 - Uploaded videos are stored in KV like images, so keep them short. Use a YouTube or Vimeo embed for anything long.
 - Optional: set an environment variable `SITE_URL` (for example `https://leevayle.com`) in Cloudflare if you'd rather not set the Site address in the admin. The admin setting wins when both exist.
 - Free-plan KV allows 1,000 writes a day. Every save in the admin is one write, and each image upload is one write.
+- Static files (`/assets`, `/images`) are excluded from Functions in `public/_routes.json`, so they are free and unmetered; only pages and the API run Functions. If you add a new folder of static files, add it to that file's `exclude` list.
+- Fonts and images are always built as real files (never embedded), because the Content Security Policy only allows files from your own site.
+- Public pages are cached for 30 seconds, so changes can take up to about a minute to appear everywhere.
 - The session cookie is HttpOnly and lasts 7 days. Changing `AUTH_SECRET` signs everyone out.
 - To change the colours, edit the variables at the top of `src/styles/base.css`. The dark theme has its own set.

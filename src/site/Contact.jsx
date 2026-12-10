@@ -1,9 +1,24 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useContent } from '../lib/content.jsx';
 import { useTitle } from '../lib/useTitle.js';
 import { api } from '../lib/api.js';
 import { safeHref } from '../lib/util.js';
 import { PageSkeleton } from './parts.jsx';
+
+// Loads Cloudflare Turnstile once, only when a site key has been set in the admin.
+let turnstileLoading;
+function loadTurnstile() {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  turnstileLoading ??= new Promise((resolve, reject) => {
+    const el = document.createElement('script');
+    el.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    el.async = true;
+    el.onload = () => resolve(window.turnstile);
+    el.onerror = reject;
+    document.head.appendChild(el);
+  });
+  return turnstileLoading;
+}
 
 const rules = {
   name: (v) => (v.trim() ? '' : 'Enter your name so I know who to reply to.'),
@@ -20,6 +35,25 @@ export default function Contact() {
   const [status, setStatus] = useState({ kind: 'idle' }); // idle | sending | sent | failed
   const summary = useRef(null);
   const refs = useRef({});
+  const opened = useRef(Date.now());
+  const widget = useRef(null);
+  const widgetId = useRef(null);
+  const [token, setToken] = useState('');
+  const siteKey = content.site.turnstileSiteKey;
+
+  useEffect(() => {
+    if (!siteKey || loading) return undefined;
+    let cancelled = false;
+    loadTurnstile().then((ts) => {
+      if (cancelled || !widget.current) return;
+      widgetId.current = ts.render(widget.current, { sitekey: siteKey, callback: setToken, 'expired-callback': () => setToken(''), 'error-callback': () => setToken('') });
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+      if (widgetId.current != null) window.turnstile?.remove(widgetId.current);
+      widgetId.current = null;
+    };
+  }, [siteKey, loading]);
 
   if (loading) return <PageSkeleton />;
   const { site } = content;
@@ -41,12 +75,20 @@ export default function Contact() {
       setTimeout(() => summary.current?.focus(), 0);
       return;
     }
+    if (siteKey && !token) {
+      setStatus({ kind: 'failed', message: 'Complete the spam check below first.' });
+      return;
+    }
     setStatus({ kind: 'sending' });
     try {
-      await api.sendMessage(values);
+      await api.sendMessage({ ...values, turnstileToken: token, elapsed: Date.now() - opened.current });
       setValues({ name: '', subject: '', email: '', message: '', website: '' });
       setStatus({ kind: 'sent' });
+      if (widgetId.current != null) window.turnstile?.reset(widgetId.current);
+      setToken('');
     } catch (err) {
+      if (widgetId.current != null) window.turnstile?.reset(widgetId.current);
+      setToken('');
       setStatus({
         kind: 'failed',
         message:
@@ -65,7 +107,7 @@ export default function Contact() {
       <section className="page-head">
         <div className="container">
           <h1>Contact</h1>
-          <p>Tell me about your project and I'll get back to you. Ipromise 😊</p>
+          <p>Tell me about your project and I'll get back to you. I promise 😊</p>
         </div>
       </section>
 
@@ -176,6 +218,7 @@ export default function Contact() {
                   <input tabIndex={-1} autoComplete="off" name="website" value={values.website} onChange={set('website')} />
                 </label>
               </div>
+              {siteKey && <div className="full" ref={widget} />}
               <div className="full">
                 <button className="btn btn-main" type="submit" disabled={status.kind === 'sending'}>
                   {status.kind === 'sending' ? 'Sending…' : 'Send message'}

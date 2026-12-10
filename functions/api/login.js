@@ -1,12 +1,12 @@
-import { json, fail, readJson, requireKV } from '../_lib/http.js';
-import { createSession, isConfigured, passwordMatches } from '../_lib/auth.js';
+import { json, fail, readJson, requireKV, sameOrigin } from '../_lib/http.js';
+import { configProblem, createSession, passwordMatches } from '../_lib/auth.js';
 
 export async function onRequestPost({ request, env }) {
-  if (!isConfigured(env)) {
-    return fail(503, 'not_configured', 'ADMIN_PASSWORD is not set for this project. See README step 4.');
-  }
+  const problem = configProblem(env);
+  if (problem) return fail(503, 'not_configured', problem);
   const noKv = requireKV(env);
   if (noKv) return noKv;
+  if (!sameOrigin(request)) return fail(403, 'bad_origin', 'Request blocked.');
 
   let body;
   try {
@@ -16,7 +16,10 @@ export async function onRequestPost({ request, env }) {
   }
   const ok = await passwordMatches(env, body?.password ?? '');
   if (!ok) {
-    await new Promise((r) => setTimeout(r, 600)); // slows down guessing
+    // No counters are stored here on purpose: anyone on the internet can fail a login, and
+    // every KV write they cause would use up your free daily quota. Use a Cloudflare rate-limit
+    // rule on /api/login instead (see SECURITY.md).
+    await new Promise((r) => setTimeout(r, 800));
     return fail(401, 'wrong_password', 'That password is not right.');
   }
   return json({ ok: true }, 200, { 'Set-Cookie': await createSession(env, request) });

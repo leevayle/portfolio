@@ -1,9 +1,12 @@
 // Public: download a CV. Only files attached to a published CV can be fetched.
-export async function onRequestGet({ params, env }) {
+import { loadDoc } from '../../_lib/seo.js';
+
+export async function onRequestGet(ctx) {
+  const { params, env } = ctx;
   const notFound = () => new Response('Not found', { status: 404 });
   if (!env.PORTFOLIO) return notFound();
 
-  const doc = await env.PORTFOLIO.get('content', 'json');
+  const doc = await loadDoc(ctx);
   const cv = doc?.cvs?.find((c) => c.fileId === params.id && c.status !== 'draft');
   if (!cv) return notFound();
 

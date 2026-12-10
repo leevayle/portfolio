@@ -1,5 +1,12 @@
 import { json, fail } from '../../../_lib/http.js';
 
+export async function onRequestGet({ env }) {
+  const page = await env.PORTFOLIO.list({ prefix: 'cv:', limit: 1000 });
+  const items = page.keys.map((k) => ({ id: k.name.slice(3), ...(k.metadata || {}) }));
+  items.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  return json({ items });
+}
+
 const TYPES = {
   'application/pdf': [0x25, 0x50, 0x44, 0x46], // %PDF
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': [0x50, 0x4b], // PK (zip)
@@ -25,6 +32,6 @@ export async function onRequestPost({ request, env }) {
   } catch {}
 
   const id = `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  await env.PORTFOLIO.put(`cv:${id}`, bytes, { metadata: { name, type, size: bytes.byteLength } });
+  await env.PORTFOLIO.put(`cv:${id}`, bytes, { metadata: { name, type, size: bytes.byteLength, createdAt: new Date().toISOString() } });
   return json({ file: { id, name, size: bytes.byteLength } }, 201);
 }

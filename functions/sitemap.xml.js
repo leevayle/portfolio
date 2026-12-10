@@ -1,7 +1,8 @@
 import { baseUrl, esc, isLive, loadDoc } from './_lib/seo.js';
 
-export async function onRequestGet({ request, env }) {
-  const doc = await loadDoc(env);
+export async function onRequestGet(ctx) {
+  const { request, env } = ctx;
+  const doc = await loadDoc(ctx);
   const base = baseUrl(env, request, doc);
   const posts = (doc?.posts || []).filter(isLive);
   const projects = (doc?.projects || []).filter(isLive);

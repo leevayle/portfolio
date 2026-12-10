@@ -31,6 +31,11 @@ const send = (method, path, body) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 
+// The media library is read often (Overview, Media, pickers) but changes rarely, so keep it for a few minutes.
+let mediaCache = { at: 0, data: null };
+const MEDIA_TTL = 5 * 60 * 1000;
+const dropMediaCache = () => { mediaCache = { at: 0, data: null }; };
+
 export const api = {
   publicContent: () => request('/api/content'),
   getPost: (id) => request(`/api/post/${id}`),
@@ -45,14 +50,19 @@ export const api = {
   getContent: () => request('/api/admin/content'),
   saveContent: (content) => send('PUT', '/api/admin/content', { content }),
 
-  listMedia: () => request('/api/admin/media'),
+  listMedia: async () => {
+    if (mediaCache.data && Date.now() - mediaCache.at < MEDIA_TTL) return mediaCache.data;
+    const data = await request('/api/admin/media');
+    mediaCache = { at: Date.now(), data };
+    return data;
+  },
   uploadMedia: (blob, name) =>
     request('/api/admin/media', {
       method: 'POST',
       headers: { 'Content-Type': blob.type, 'X-File-Name': encodeURIComponent(name) },
       body: blob,
-    }),
-  deleteMedia: (id) => send('DELETE', `/api/admin/media/${id}`),
+    }).finally(dropMediaCache),
+  deleteMedia: (id) => send('DELETE', `/api/admin/media/${id}`).finally(dropMediaCache),
 
   uploadVideo: (file) =>
     request('/api/admin/video', {
@@ -68,7 +78,14 @@ export const api = {
     }),
   deleteCv: (id) => send('DELETE', `/api/admin/cv/${id}`),
 
+  listVideos: () => request('/api/admin/video'),
+  deleteVideo: (id) => send('DELETE', `/api/admin/video/${id}`),
+  listCvFiles: () => request('/api/admin/cv'),
+  listBackups: () => request('/api/admin/backups'),
+  getBackup: (date) => request(`/api/admin/backups/${date}`),
+
   listMessages: () => request('/api/admin/messages'),
+  getMessage: (id) => request(`/api/admin/messages/${id}`),
   markMessage: (id, read) => send('PATCH', `/api/admin/messages/${id}`, { read }),
   deleteMessage: (id) => send('DELETE', `/api/admin/messages/${id}`),
 };

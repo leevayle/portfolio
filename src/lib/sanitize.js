@@ -15,7 +15,32 @@ DOMPurify.addHook('uponSanitizeElement', (node, data) => {
     if (!ok) node.parentNode?.removeChild(node);
   }
 });
+// Inline styles from the editor are only colours and alignment. Anything else (positioning, url(),
+// expressions) is removed so a post can never be used to overlay or track the page.
+const SAFE_STYLE = {
+  color: /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]{3,20})$/i,
+  'background-color': /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|[a-z]{3,20})$/i,
+  'text-align': /^(left|right|center|justify)$/i,
+};
+function safeStyle(css) {
+  return css
+    .split(';')
+    .map((rule) => rule.split(/:(.*)/s))
+    .filter(([prop, value]) => prop && value && SAFE_STYLE[prop.trim().toLowerCase()]?.test(value.trim()))
+    .map(([prop, value]) => `${prop.trim().toLowerCase()}: ${value.trim()}`)
+    .join('; ');
+}
+
 DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+  if (node.hasAttribute?.('style')) {
+    const cleaned = safeStyle(node.getAttribute('style'));
+    if (cleaned) node.setAttribute('style', cleaned);
+    else node.removeAttribute('style');
+  }
+  // Uploaded videos live on this site. Anything else could track visitors.
+  if (node.tagName === 'VIDEO' && !(node.getAttribute('src') || '').startsWith('/api/video/')) {
+    node.parentNode?.removeChild(node);
+  }
   if (node.tagName === 'A' && node.getAttribute('target') === '_blank') {
     node.setAttribute('rel', 'noopener noreferrer');
   }

@@ -5,6 +5,7 @@ import './styles/base.css';
 import './styles/site.css';
 import './styles/prose.css';
 import { ThemeProvider } from './lib/theme.jsx';
+import ErrorBoundary from './lib/ErrorBoundary.jsx';
 import { ContentProvider } from './lib/content.jsx';
 import SiteLayout from './site/SiteLayout.jsx';
 import Home from './site/Home.jsx';
@@ -52,7 +53,9 @@ const router = createBrowserRouter([
 ]);
 
 createRoot(document.getElementById('root')).render(
-  <ThemeProvider>
-    <RouterProvider router={router} />
-  </ThemeProvider>
+  <ErrorBoundary>
+    <ThemeProvider>
+      <RouterProvider router={router} />
+    </ThemeProvider>
+  </ErrorBoundary>
 );

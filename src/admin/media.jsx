@@ -1,10 +1,66 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ImagePlus, Trash2 } from 'lucide-react';
+import { FileText, Film, ImagePlus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { formatBytes } from '../lib/util.js';
 import { useAdmin } from './store.jsx';
 import { ConfirmDialog, Notice, useToast } from './ui.jsx';
 import { uploadImage } from './upload.js';
+
+// Videos and CV files can be orphaned (replaced or removed from a post). This lists them so unused ones can be deleted.
+function OtherFiles({ used }) {
+  const toast = useToast();
+  const [state, setState] = useState({ status: 'loading', videos: [], cvs: [] });
+  const [del, setDel] = useState(null);
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    Promise.all([api.listVideos(), api.listCvFiles()]).then(
+      ([v, c]) => setState({ status: 'ready', videos: v.items, cvs: c.items }),
+      () => setState({ status: 'error', videos: [], cvs: [] })
+    );
+  }, []);
+
+  async function remove() {
+    setPending(true);
+    try {
+      await (del.kind === 'video' ? api.deleteVideo(del.item.id) : api.deleteCv(del.item.id));
+      setState((s) => ({ ...s, [del.kind === 'video' ? 'videos' : 'cvs']: s[del.kind === 'video' ? 'videos' : 'cvs'].filter((x) => x.id !== del.item.id) }));
+      toast({ message: `“${del.item.name}” deleted.` });
+      setDel(null);
+    } catch (e) {
+      toast({ kind: 'error', message: `Could not delete it. ${e.message}` });
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const rows = [
+    ...state.videos.map((item) => ({ kind: 'video', item, Icon: Film, inUse: used.includes(item.url) })),
+    ...state.cvs.map((item) => ({ kind: 'cv', item, Icon: FileText, inUse: used.includes(`"fileId":"${item.id}"`) })),
+  ];
+  if (state.status !== 'ready' || rows.length === 0) return null;
+
+  return (
+    <section className="panel" style={{ marginTop: 24 }} aria-labelledby="files-title">
+      <h2 id="files-title">Videos and CV files</h2>
+      <p className="field-hint">Unused files still take up storage. Files in use can't be deleted.</p>
+      <ul className="sessions">
+        {rows.map(({ kind, item, Icon, inUse }) => (
+          <li key={`${kind}-${item.id}`} style={{ gridTemplateColumns: 'auto 1fr auto' }}>
+            <Icon size={22} aria-hidden="true" className="session-icon" />
+            <div className="session-main"><strong>{item.name || item.id}</strong><span>{kind === 'video' ? 'Video' : 'CV file'} · {formatBytes(item.size)}</span></div>
+            {inUse ? <span className="badge" data-kind="live">In use</span> : (
+              <button type="button" className="btn-a ghost danger sm" onClick={() => setDel({ kind, item })}><Trash2 size={14} aria-hidden="true" /> Delete<span className="sr-only"> {item.name}</span></button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <ConfirmDialog open={Boolean(del)} title={del ? `Delete “${del.item.name}”?` : ''} confirmLabel="Delete file" pending={pending} onCancel={() => setDel(null)} onConfirm={remove}>
+        <p>This file isn't used anywhere on your site. Deleting it can't be undone.</p>
+      </ConfirmDialog>
+    </section>
+  );
+}
 
 export default function Media() {
   const { doc } = useAdmin();
@@ -107,6 +163,8 @@ export default function Media() {
           })}
         </ul>
       )}
+
+      <OtherFiles used={used} />
 
       <ConfirmDialog
         open={Boolean(del)}

@@ -1,7 +1,8 @@
 import { baseUrl, loadDoc } from './_lib/seo.js';
 
-export async function onRequestGet({ request, env }) {
-  const doc = await loadDoc(env);
+export async function onRequestGet(ctx) {
+  const { request, env } = ctx;
+  const doc = await loadDoc(ctx);
   const base = baseUrl(env, request, doc);
   const hidden = doc?.site?.seo?.noindex;
   // /api stays open on purpose: search engines need it to see your posts, projects and images.
