@@ -101,8 +101,7 @@ export default function SiteLayout() {
         <div className="container footer-fineprint">
           <p>
             <Link to="/privacy" className="footer-privacy">Privacy Policy</Link>
-            {' · '}
-           
+            {' · '}           
           </p>
         </div>
       </footer>

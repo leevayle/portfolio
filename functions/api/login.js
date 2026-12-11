@@ -1,5 +1,5 @@
 import { json, fail, readJson, requireKV, sameOrigin } from '../_lib/http.js';
-import { configProblem, createSession, passwordMatches } from '../_lib/auth.js';
+import { configProblem, createSession, authenticate } from '../_lib/auth.js';
 
 export async function onRequestPost({ request, env }) {
   const problem = configProblem(env);
@@ -10,17 +10,26 @@ export async function onRequestPost({ request, env }) {
 
   let body;
   try {
-    body = await readJson(request, 2000);
+    body = await readJson(request, 4000);
   } catch {
-    return fail(400, 'bad_request', 'Send the password as JSON.');
+    return fail(400, 'bad_request', 'Send email and password as JSON.');
   }
-  const ok = await passwordMatches(env, body?.password ?? '');
-  if (!ok) {
-    // No counters are stored here on purpose: anyone on the internet can fail a login, and
-    // every KV write they cause would use up your free daily quota. Use a Cloudflare rate-limit
-    // rule on /api/login instead (see SECURITY.md).
+
+  const email = body?.email ?? '';
+  const password = body?.password ?? '';
+  if (!password) {
+    return fail(400, 'bad_request', 'Enter your password.');
+  }
+
+  const result = await authenticate(env, email, password);
+  if (!result.ok) {
     await new Promise((r) => setTimeout(r, 800));
-    return fail(401, 'wrong_password', 'That password is not right.');
+    return fail(401, 'wrong_password', 'Email or password is not right.');
   }
-  return json({ ok: true }, 200, { 'Set-Cookie': await createSession(env, request) });
+
+  return json(
+    { ok: true, user: { email: result.user.email, name: result.user.name, role: result.user.role } },
+    200,
+    { 'Set-Cookie': await createSession(env, request, result.user) }
+  );
 }

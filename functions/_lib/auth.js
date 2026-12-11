@@ -37,9 +37,55 @@ export async function passwordMatches(env, attempt) {
   return same(a, b);
 }
 
+const TEAM_KEY = 'team:users';
+
+export async function hashPassword(env, password) {
+  return hmac(env.AUTH_SECRET, `team-pw:${password}`);
+}
+
+export async function loadTeamUsers(env) {
+  try {
+    const raw = await env.PORTFOLIO.get(TEAM_KEY, 'json');
+    return Array.isArray(raw) ? raw : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveTeamUsers(env, users) {
+  await env.PORTFOLIO.put(TEAM_KEY, JSON.stringify(users));
+}
+
+/** Authenticate owner (Cloudflare secrets) or a team member. Returns { ok, user } or { ok: false }. */
+export async function authenticate(env, email, password) {
+  const em = String(email || '').trim().toLowerCase();
+  const pw = String(password || '');
+  const ownerEmail = String(env.ADMIN_EMAIL || '').trim().toLowerCase();
+
+  // Owner: password matches ADMIN_PASSWORD, and email is empty, matches ADMIN_EMAIL, or ADMIN_EMAIL unset
+  if (await passwordMatches(env, pw)) {
+    if (!ownerEmail || !em || em === ownerEmail) {
+      return { ok: true, user: { id: 'owner', email: ownerEmail || em || 'owner', name: 'Owner', role: 'owner' } };
+    }
+  }
+
+  // Team members
+  if (em && pw) {
+    const users = await loadTeamUsers(env);
+    const found = users.find((u) => u.email === em);
+    if (found) {
+      const attempt = await hashPassword(env, pw);
+      if (same(attempt, found.passwordHash)) {
+        return { ok: true, user: { id: found.id, email: found.email, name: found.name || found.email, role: found.role || 'editor' } };
+      }
+    }
+  }
+  return { ok: false };
+}
+
 const secureFlag = (request) => (new URL(request.url).hostname === 'localhost' ? '' : '; Secure');
 
-export async function createSession(env, request) {
+export async function createSession(env, request, user = null) {
   const id = b64url(crypto.getRandomValues(new Uint8Array(16)));
   const exp = Math.floor(Date.now() / 1000) + WEEK;
   const now = new Date().toISOString();
@@ -53,6 +99,10 @@ export async function createSession(env, request) {
     city: cf.city || '',
     region: cf.region || '',
     country: cf.country || '',
+    userId: user?.id || 'owner',
+    email: user?.email || '',
+    name: user?.name || 'Owner',
+    role: user?.role || 'owner',
   };
   // The record is also stored as key metadata so the whole list can be read in one call.
   await env.PORTFOLIO.put(`sess:${id}`, JSON.stringify(record), { expirationTtl: WEEK, metadata: record });

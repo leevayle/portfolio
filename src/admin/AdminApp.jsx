@@ -17,7 +17,9 @@ import Analytics from './analytics.jsx';
 import '../styles/admin.css';
 
 function Login({ onDone, notice }) {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useTitle('Admin sign in');
@@ -25,11 +27,11 @@ function Login({ onDone, notice }) {
   async function submit(e) {
     e.preventDefault();
     if (busy) return;
-    if (!password) return setError('Enter your admin password.');
+    if (!password) return setError('Enter your password.');
     setBusy(true);
     setError('');
     try {
-      await api.login(password);
+      await api.login(email.trim(), password);
       onDone();
     } catch (err) {
       setError(err.message);
@@ -40,17 +42,50 @@ function Login({ onDone, notice }) {
   return (
     <main className="login">
       <form onSubmit={submit} noValidate>
-        <h1>Admin sign in</h1>
-        <p>Manage the content on your portfolio.</p>
+        <h1>Welcome back</h1>
+        <p className="login-lead">Sign in to manage your portfolio, journal and messages.</p>
         {notice}
+        <div className="field">
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            className="input"
+            type="email"
+            autoComplete="username"
+            autoFocus
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => { setEmail(e.target.value); setError(''); }}
+          />
+          <p className="field-hint" style={{ margin: 0 }}>Owner: use your ADMIN_EMAIL if set, or leave blank and use the Cloudflare password only.</p>
+        </div>
         <div className="field" data-invalid={Boolean(error)}>
           <label htmlFor="pw">Password</label>
-          <input id="pw" className="input" type="password" autoComplete="current-password" autoFocus value={password}
-            onChange={(e) => { setPassword(e.target.value); setError(''); }}
-            aria-invalid={Boolean(error)} aria-describedby={error ? 'pw-err' : undefined} />
+          <div className="pw-wrap">
+            <input
+              id="pw"
+              className="input"
+              type={showPw ? 'text' : 'password'}
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => { setPassword(e.target.value); setError(''); }}
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? 'pw-err' : undefined}
+            />
+            <button
+              type="button"
+              className="pw-toggle"
+              onClick={() => setShowPw((v) => !v)}
+              aria-label={showPw ? 'Hide password' : 'Show password'}
+            >
+              {showPw ? 'Hide' : 'Show'}
+            </button>
+          </div>
           {error && <p id="pw-err" className="field-error" role="alert">{error}</p>}
         </div>
-        <button className="btn-a primary block" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <button className="btn-a primary block" type="submit" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
         <p className="login-foot"><a href="/">Back to the site</a> <ThemeSwitch /></p>
       </form>
     </main>
@@ -149,6 +184,10 @@ function Shell({ onSignOut }) {
             <Route path="messages" element={<Messages />} />
             <Route path="media" element={<Media />} />
             <Route path="analytics" element={<Analytics />} />
+            <Route path="analytics/views" element={<Analytics section="views" />} />
+            <Route path="analytics/views/:ip" element={<Analytics section="device" />} />
+            <Route path="analytics/downloads" element={<Analytics section="downloads" />} />
+            <Route path="analytics/countries" element={<Analytics section="countries" />} />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>

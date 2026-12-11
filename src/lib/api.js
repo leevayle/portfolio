@@ -41,7 +41,7 @@ export const api = {
   getPost: (id) => request(`/api/post/${id}`),
   sendMessage: (m) => send('POST', '/api/contact', m),
 
-  login: (password) => send('POST', '/api/login', { password }),
+  login: (email, password) => send('POST', '/api/login', { email: email || '', password }),
   logout: () => send('POST', '/api/logout'),
   session: () => request('/api/admin/session'),
   listSessions: () => request('/api/admin/sessions'),
@@ -91,6 +91,10 @@ export const api = {
 
   getAnalytics: () => request('/api/admin/analytics'),
   clearAnalytics: () => send('DELETE', '/api/admin/analytics'),
+
+  listTeam: () => request('/api/admin/team'),
+  createTeamUser: (body) => send('POST', '/api/admin/team', body),
+  deleteTeamUser: (id) => send('DELETE', `/api/admin/team?id=${encodeURIComponent(id)}`),
 
   track: (payload) =>
     fetch('/api/track', {

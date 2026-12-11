@@ -4,6 +4,7 @@ import { useAdmin } from './store.jsx';
 import { ErrorSummary, Field, ImageField, Notice, useToast } from './ui.jsx';
 import SessionsPanel from './sessions.jsx';
 import BackupPanel from './backup.jsx';
+import TeamPanel from './team.jsx';
 import { safeHref, uid } from '../lib/util.js';
 
 function useDraft(source) {
@@ -188,6 +189,7 @@ const SETTINGS_TABS = [
   { id: 'contact', label: 'Contact & social' },
   { id: 'seo', label: 'Search & sharing' },
   { id: 'security', label: 'Security' },
+  { id: 'team', label: 'Team' },
   { id: 'backup', label: 'Backup' },
 ];
 
@@ -239,8 +241,11 @@ export function Settings() {
   }
 
   return (
-    <form onSubmit={submit} noValidate className="page-form">
-      <div className="page-title"><div><h1>Settings</h1><p>Site content, contact details, search visibility, security and backups — organised into tabs.</p></div></div>
+    <form onSubmit={submit} noValidate className="page-form settings-form">
+      <div className="page-title"><div><h1>Settings</h1><p>Site content, contact details, search visibility, security, team and backups — organised into tabs.</p></div></div>
+      {(tab === 'site' || tab === 'contact' || tab === 'seo' || tab === 'security') && (
+        <SaveBar dirty={dirty} busy={s.busy} saved={s.saved} onDiscard={() => { discard(); setErrors({}); }} />
+      )}
       <ErrorSummary errors={errors} labels={{ name: 'Name', email: 'Email', seoUrl: 'Site address' }} />
 
       <div className="settings-tabs" role="tablist" aria-label="Settings sections">
@@ -364,6 +369,12 @@ export function Settings() {
         </>
       )}
 
+      {tab === 'team' && (
+        <div role="tabpanel">
+          <TeamPanel />
+        </div>
+      )}
+
       {tab === 'backup' && (
         <div role="tabpanel">
           <BackupPanel />
@@ -371,9 +382,6 @@ export function Settings() {
       )}
 
       {s.fail && <Notice kind="error"><p><strong>Not saved.</strong> {s.fail} Your changes are still on this page.</p></Notice>}
-      {(tab === 'site' || tab === 'contact' || tab === 'seo' || tab === 'security') && (
-        <SaveBar dirty={dirty} busy={s.busy} saved={s.saved} onDiscard={() => { discard(); setErrors({}); }} />
-      )}
     </form>
   );
 }
