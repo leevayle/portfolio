@@ -88,4 +88,16 @@ export const api = {
   getMessage: (id) => request(`/api/admin/messages/${id}`),
   markMessage: (id, read) => send('PATCH', `/api/admin/messages/${id}`, { read }),
   deleteMessage: (id) => send('DELETE', `/api/admin/messages/${id}`),
+
+  getAnalytics: () => request('/api/admin/analytics'),
+  clearAnalytics: () => send('DELETE', '/api/admin/analytics'),
+
+  track: (payload) =>
+    fetch('/api/track', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      credentials: 'same-origin',
+      keepalive: true,
+    }).catch(() => {}),
 };

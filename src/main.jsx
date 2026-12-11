@@ -16,6 +16,7 @@ import Journal from './site/Journal.jsx';
 import PostPage from './site/PostPage.jsx';
 import PostPreview from './site/PostPreview.jsx';
 import Contact from './site/Contact.jsx';
+import Privacy from './site/Privacy.jsx';
 import NotFound from './site/NotFound.jsx';
 
 // The admin is loaded only when someone opens /admin, so visitors never download it.
@@ -47,6 +48,7 @@ const router = createBrowserRouter([
       { path: 'journal/:id', element: <PostPage /> },
       { path: 'preview/post', element: <PostPreview /> },
       { path: 'contact', element: <Contact /> },
+      { path: 'privacy', element: <Privacy /> },
       { path: '*', element: <NotFound /> },
     ],
   },

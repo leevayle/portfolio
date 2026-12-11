@@ -183,10 +183,19 @@ export function About() {
 /* ---------- Site settings ---------- */
 const NETWORKS = ['Instagram', 'Facebook', 'X', 'LinkedIn', 'GitHub', 'Behance', 'Dribbble', 'YouTube', 'TikTok', 'Pinterest', 'WhatsApp'];
 
+const SETTINGS_TABS = [
+  { id: 'site', label: 'Site' },
+  { id: 'contact', label: 'Contact & social' },
+  { id: 'seo', label: 'Search & sharing' },
+  { id: 'security', label: 'Security' },
+  { id: 'backup', label: 'Backup' },
+];
+
 export function Settings() {
   const { doc, save } = useAdmin();
   const { draft, setDraft, dirty, discard, markSaved } = useDraft(doc.site);
   const [errors, setErrors] = useState({});
+  const [tab, setTab] = useState('site');
   const s = usePageSave();
   const v = draft;
   const set = (k) => (val) => setDraft((d) => ({ ...d, [k]: val }));
@@ -231,109 +240,140 @@ export function Settings() {
 
   return (
     <form onSubmit={submit} noValidate className="page-form">
-      <div className="page-title"><div><h1>Site settings</h1><p>Your name, home page headline, contact details and social links.</p></div></div>
+      <div className="page-title"><div><h1>Settings</h1><p>Site content, contact details, search visibility, security and backups — organised into tabs.</p></div></div>
       <ErrorSummary errors={errors} labels={{ name: 'Name', email: 'Email', seoUrl: 'Site address' }} />
 
-      <section className="panel">
-        <h2>Home page</h2>
-        <Field label="Name" error={errors.name}>
-          {(p) => <input {...p} className="input" value={v.name} onChange={(e) => set('name')(e.target.value)} />}
-        </Field>
-        <Field label="Headline phrases" hint="One per line. The headline cycles through them after “I provide”.">
-          {(p) => <textarea {...p} className="textarea" rows={4} value={v.rotatingWords.join('\n')} onChange={(e) => set('rotatingWords')(e.target.value.split('\n'))} />}
-        </Field>
-        <Field label="Introduction">
-          {(p) => <textarea {...p} className="textarea" rows={4} value={v.intro} onChange={(e) => set('intro')(e.target.value)} />}
-        </Field>
-        <Field label="Call to action" hint="The line above the Contact me button.">
-          {(p) => <input {...p} className="input" value={v.ctaTitle} onChange={(e) => set('ctaTitle')(e.target.value)} />}
-        </Field>
-        <label className="check"><input type="checkbox" checked={v.availability.show} onChange={(e) => setAvail('show')(e.target.checked)} /> Show an availability badge on the home page</label>
-        {v.availability.show && (
-          <Field label="Badge text" hint="For example “Available for new projects”.">
-            {(p) => <input {...p} className="input" maxLength={80} value={v.availability.text} onChange={(e) => setAvail('text')(e.target.value)} />}
-          </Field>
-        )}
-      </section>
+      <div className="settings-tabs" role="tablist" aria-label="Settings sections">
+        {SETTINGS_TABS.map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            className={`settings-tab${tab === t.id ? ' is-active' : ''}`}
+            onClick={() => setTab(t.id)}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
-      <section className="panel">
-        <h2>Contact details</h2>
-        <p className="field-hint">Shown on the Contact page. Empty fields are left out.</p>
-        <div className="two">
-          <Field label="Email" optional error={errors.email}>
-            {(p) => <input {...p} className="input" type="email" value={v.email} onChange={(e) => set('email')(e.target.value)} />}
+      {tab === 'site' && (
+        <section className="panel" role="tabpanel">
+          <h2>Home page</h2>
+          <Field label="Name" error={errors.name}>
+            {(p) => <input {...p} className="input" value={v.name} onChange={(e) => set('name')(e.target.value)} />}
           </Field>
-          <Field label="Phone" optional>
-            {(p) => <input {...p} className="input" type="tel" value={v.phone} onChange={(e) => set('phone')(e.target.value)} />}
+          <Field label="Headline phrases" hint="One per line. The headline cycles through them after “I provide”.">
+            {(p) => <textarea {...p} className="textarea" rows={4} value={v.rotatingWords.join('\n')} onChange={(e) => set('rotatingWords')(e.target.value.split('\n'))} />}
           </Field>
-        </div>
-        <Field label="Location" optional>
-          {(p) => <input {...p} className="input" value={v.location} onChange={(e) => set('location')(e.target.value)} />}
-        </Field>
-      </section>
+          <Field label="Introduction">
+            {(p) => <textarea {...p} className="textarea" rows={4} value={v.intro} onChange={(e) => set('intro')(e.target.value)} />}
+          </Field>
+          <Field label="Call to action" hint="The line above the Contact me button.">
+            {(p) => <input {...p} className="input" value={v.ctaTitle} onChange={(e) => set('ctaTitle')(e.target.value)} />}
+          </Field>
+          <label className="check"><input type="checkbox" checked={v.availability.show} onChange={(e) => setAvail('show')(e.target.checked)} /> Show an availability badge on the home page</label>
+          {v.availability.show && (
+            <Field label="Badge text" hint="For example “Available for new projects”.">
+              {(p) => <input {...p} className="input" maxLength={80} value={v.availability.text} onChange={(e) => setAvail('text')(e.target.value)} />}
+            </Field>
+          )}
+        </section>
+      )}
 
-      <section className="panel">
-        <h2>Spam protection</h2>
-        <p className="field-hint">Adds Cloudflare Turnstile (a free, privacy-friendly check) to your contact form. Create a widget in Cloudflare, paste its Site key here, and add its Secret key to your project as <code>TURNSTILE_SECRET</code>. SECURITY.md has the steps. Leave empty to turn it off.</p>
-        <Field label="Turnstile site key" optional>
-          {(p) => <input {...p} className="input" autoComplete="off" value={v.turnstileSiteKey} onChange={(e) => set('turnstileSiteKey')(e.target.value)} />}
-        </Field>
-      </section>
-
-      <section className="panel">
-        <h2>Social links</h2>
-        <p className="field-hint">Shown in the site footer.</p>
-        <datalist id="networks">{NETWORKS.map((n) => <option key={n} value={n} />)}</datalist>
-        <ul className="repeat">
-          {v.socials.map((x, i) => (
-            <li key={x.id}>
-              <Field label={`Link ${i + 1} name`} className="narrow-select" error={errors[`s-${x.id}`]}>
-                {(p) => <input {...p} list="networks" className="input" value={x.label} onChange={(e) => patch(x.id, { label: e.target.value })} />}
+      {tab === 'contact' && (
+        <>
+          <section className="panel" role="tabpanel">
+            <h2>Contact details</h2>
+            <p className="field-hint">Shown on the Contact page. Empty fields are left out.</p>
+            <div className="two">
+              <Field label="Email" optional error={errors.email}>
+                {(p) => <input {...p} className="input" type="email" value={v.email} onChange={(e) => set('email')(e.target.value)} />}
               </Field>
-              <Field label="Address" className="grow">
-                {(p) => <input {...p} className="input" type="url" placeholder="https://" value={x.url} onChange={(e) => patch(x.id, { url: e.target.value })} />}
+              <Field label="Phone" optional>
+                {(p) => <input {...p} className="input" type="tel" value={v.phone} onChange={(e) => set('phone')(e.target.value)} />}
               </Field>
-              <button type="button" className="btn-a ghost" onClick={() => setDraft((d) => ({ ...d, socials: d.socials.filter((k) => k.id !== x.id) }))} aria-label={`Remove link ${x.label || i + 1}`}>Remove</button>
-            </li>
-          ))}
-        </ul>
-        <button type="button" className="btn-a secondary" onClick={() => setDraft((d) => ({ ...d, socials: [...d.socials, { id: uid(), label: '', url: '' }] }))}>
-          <Plus size={16} aria-hidden="true" /> Add link
-        </button>
-      </section>
+            </div>
+            <Field label="Location" optional>
+              {(p) => <input {...p} className="input" value={v.location} onChange={(e) => set('location')(e.target.value)} />}
+            </Field>
+          </section>
+          <section className="panel">
+            <h2>Social links</h2>
+            <p className="field-hint">Shown in the site footer.</p>
+            <datalist id="networks">{NETWORKS.map((n) => <option key={n} value={n} />)}</datalist>
+            <ul className="repeat">
+              {v.socials.map((x, i) => (
+                <li key={x.id}>
+                  <Field label={`Link ${i + 1} name`} className="narrow-select" error={errors[`s-${x.id}`]}>
+                    {(p) => <input {...p} list="networks" className="input" value={x.label} onChange={(e) => patch(x.id, { label: e.target.value })} />}
+                  </Field>
+                  <Field label="Address" className="grow">
+                    {(p) => <input {...p} className="input" type="url" placeholder="https://" value={x.url} onChange={(e) => patch(x.id, { url: e.target.value })} />}
+                  </Field>
+                  <button type="button" className="btn-a ghost" onClick={() => setDraft((d) => ({ ...d, socials: d.socials.filter((k) => k.id !== x.id) }))} aria-label={`Remove link ${x.label || i + 1}`}>Remove</button>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className="btn-a secondary" onClick={() => setDraft((d) => ({ ...d, socials: [...d.socials, { id: uid(), label: '', url: '' }] }))}>
+              <Plus size={16} aria-hidden="true" /> Add link
+            </button>
+          </section>
+        </>
+      )}
 
+      {tab === 'seo' && (
+        <section className="panel" role="tabpanel">
+          <h2>Search and sharing</h2>
+          <p className="field-hint">Controls how your site looks in Google results and when a link is shared on social media.</p>
+          <Field label="Site address" optional error={errors.seoUrl} hint="Your final web address, for example https://leevayle.com. Used for the sitemap and for the links search engines list.">
+            {(p) => <input {...p} className="input" type="url" placeholder="https://" value={v.seo.url} onChange={(e) => setSeo('url')(e.target.value)} />}
+          </Field>
+          <Field label="Home page title" optional hint={`${v.seo.title.length} of 60 characters. Leave empty to use the default.`}>
+            {(p) => <input {...p} className="input" maxLength={90} value={v.seo.title} onChange={(e) => setSeo('title')(e.target.value)} />}
+          </Field>
+          <Field label="Home page description" optional hint={`${v.seo.description.length} of 160 characters. Shown under your title in search results.`}>
+            {(p) => <textarea {...p} className="textarea" rows={3} maxLength={300} value={v.seo.description} onChange={(e) => setSeo('description')(e.target.value)} />}
+          </Field>
+          <ImageField label="Share image" optional value={v.seo.image} onChange={setSeo('image')} hint="The picture shown when your site is shared. 1200 by 630 pixels works best." />
+          <label className="check"><input type="checkbox" checked={v.seo.noindex} onChange={(e) => setSeo('noindex')(e.target.checked)} /> Hide my site from search engines</label>
+          <p className="field-hint" style={{ marginTop: -8 }}>Turn this on while you are still building. Turn it off when you are ready to be found.</p>
+          <div className="two">
+            <Field label="Google Search Console code" optional hint="Only the code from the verification tag.">
+              {(p) => <input {...p} className="input" value={v.seo.googleVerification} onChange={(e) => setSeo('googleVerification')(e.target.value)} />}
+            </Field>
+            <Field label="Bing Webmaster code" optional>
+              {(p) => <input {...p} className="input" value={v.seo.bingVerification} onChange={(e) => setSeo('bingVerification')(e.target.value)} />}
+            </Field>
+          </div>
+          <p className="field-hint">Search engines read <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">/sitemap.xml</a> and <a href="/robots.txt" target="_blank" rel="noopener noreferrer">/robots.txt</a>. Readers can follow your Journal at <a href="/rss.xml" target="_blank" rel="noopener noreferrer">/rss.xml</a>. They update by themselves.</p>
+        </section>
+      )}
 
-      <section className="panel">
-        <h2>Search and sharing</h2>
-        <p className="field-hint">Controls how your site looks in Google results and when a link is shared on social media.</p>
-        <Field label="Site address" optional error={errors.seoUrl} hint="Your final web address, for example https://leevayle.com. Used for the sitemap and for the links search engines list.">
-          {(p) => <input {...p} className="input" type="url" placeholder="https://" value={v.seo.url} onChange={(e) => setSeo('url')(e.target.value)} />}
-        </Field>
-        <Field label="Home page title" optional hint={`${v.seo.title.length} of 60 characters. Leave empty to use the default.`}>
-          {(p) => <input {...p} className="input" maxLength={90} value={v.seo.title} onChange={(e) => setSeo('title')(e.target.value)} />}
-        </Field>
-        <Field label="Home page description" optional hint={`${v.seo.description.length} of 160 characters. Shown under your title in search results.`}>
-          {(p) => <textarea {...p} className="textarea" rows={3} maxLength={300} value={v.seo.description} onChange={(e) => setSeo('description')(e.target.value)} />}
-        </Field>
-        <ImageField label="Share image" optional value={v.seo.image} onChange={setSeo('image')} hint="The picture shown when your site is shared. 1200 by 630 pixels works best." />
-        <label className="check"><input type="checkbox" checked={v.seo.noindex} onChange={(e) => setSeo('noindex')(e.target.checked)} /> Hide my site from search engines</label>
-        <p className="field-hint" style={{ marginTop: -8 }}>Turn this on while you are still building. Turn it off when you are ready to be found.</p>
-        <div className="two">
-          <Field label="Google Search Console code" optional hint="Only the code from the verification tag.">
-            {(p) => <input {...p} className="input" value={v.seo.googleVerification} onChange={(e) => setSeo('googleVerification')(e.target.value)} />}
-          </Field>
-          <Field label="Bing Webmaster code" optional>
-            {(p) => <input {...p} className="input" value={v.seo.bingVerification} onChange={(e) => setSeo('bingVerification')(e.target.value)} />}
-          </Field>
+      {tab === 'security' && (
+        <>
+          <section className="panel" role="tabpanel">
+            <h2>Spam protection</h2>
+            <p className="field-hint">Adds Cloudflare Turnstile (a free, privacy-friendly check) to your contact form. Create a widget in Cloudflare, paste its Site key here, and add its Secret key to your project as <code>TURNSTILE_SECRET</code>. SECURITY.md has the steps. Leave empty to turn it off.</p>
+            <Field label="Turnstile site key" optional>
+              {(p) => <input {...p} className="input" autoComplete="off" value={v.turnstileSiteKey} onChange={(e) => set('turnstileSiteKey')(e.target.value)} />}
+            </Field>
+          </section>
+          <SessionsPanel />
+        </>
+      )}
+
+      {tab === 'backup' && (
+        <div role="tabpanel">
+          <BackupPanel />
         </div>
-        <p className="field-hint">Search engines read <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer">/sitemap.xml</a> and <a href="/robots.txt" target="_blank" rel="noopener noreferrer">/robots.txt</a>. Readers can follow your Journal at <a href="/rss.xml" target="_blank" rel="noopener noreferrer">/rss.xml</a>. They update by themselves.</p>
-      </section>
-
-      <BackupPanel />
-      <SessionsPanel />
+      )}
 
       {s.fail && <Notice kind="error"><p><strong>Not saved.</strong> {s.fail} Your changes are still on this page.</p></Notice>}
-      <SaveBar dirty={dirty} busy={s.busy} saved={s.saved} onDiscard={() => { discard(); setErrors({}); }} />
+      {(tab === 'site' || tab === 'contact' || tab === 'seo' || tab === 'security') && (
+        <SaveBar dirty={dirty} busy={s.busy} saved={s.saved} onDiscard={() => { discard(); setErrors({}); }} />
+      )}
     </form>
   );
 }

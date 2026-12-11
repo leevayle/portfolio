@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useContent } from '../lib/content.jsx';
+import { api } from '../lib/api.js';
 import { safeHref } from '../lib/util.js';
 import { ThemeSwitch } from './parts.jsx';
 
@@ -14,6 +15,19 @@ export default function SiteLayout() {
   useEffect(() => {
     setOpen(false);
     window.scrollTo(0, 0);
+  }, [pathname]);
+
+  // Lightweight analytics beacon for public pages (admin routes are not under this layout).
+  useEffect(() => {
+    if (pathname.startsWith('/admin')) return;
+    const isProject = pathname.startsWith('/portfolio/') && pathname !== '/portfolio';
+    api.track({
+      type: isProject ? 'project' : 'view',
+      path: pathname,
+      referrer: document.referrer || '',
+      ua: navigator.userAgent || '',
+      projectId: isProject ? pathname.split('/').pop() : '',
+    });
   }, [pathname]);
 
   const links = [
@@ -83,6 +97,13 @@ export default function SiteLayout() {
               ))}
             </ul>
           )}
+        </div>
+        <div className="container footer-fineprint">
+          <p>
+            <Link to="/privacy" className="footer-privacy">Privacy Policy</Link>
+            {' · '}
+           
+          </p>
         </div>
       </footer>
     </>

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { ExternalLink, FileText, FolderOpen, Images, LayoutDashboard, LogOut, Inbox, PenLine, Settings as Cog, Sparkles, User } from 'lucide-react';
+import { ExternalLink, FileText, FolderOpen, Images, LayoutDashboard, LogOut, Inbox, PenLine, Settings as Cog, Sparkles, User, BarChart3 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useTitle } from '../lib/useTitle.js';
+import { formatBytes } from '../lib/util.js';
 import { ThemeSwitch } from '../site/parts.jsx';
 import { AdminProvider, useAdmin } from './store.jsx';
 import { Notice, ToastProvider } from './ui.jsx';
@@ -12,6 +13,7 @@ import { About, Settings } from './profile.jsx';
 import Messages, { MessagesProvider, useMessages } from './inbox.jsx';
 import PostEditor from './PostEditor.jsx';
 import Media from './media.jsx';
+import Analytics from './analytics.jsx';
 import '../styles/admin.css';
 
 function Login({ onDone, notice }) {
@@ -64,8 +66,11 @@ const NAV = [
   ['/admin/journal', 'Journal', PenLine],
   ['/admin/messages', 'Messages', Inbox],
   ['/admin/media', 'Media', Images],
+  ['/admin/analytics', 'Analytics', BarChart3],
   ['/admin/settings', 'Settings', Cog],
 ];
+
+const FREE_KV_BYTES = 1024 * 1024 * 1024;
 
 function Shell({ onSignOut }) {
   const { status, error, reload } = useAdmin();
@@ -73,10 +78,21 @@ function Shell({ onSignOut }) {
   const { pathname } = useLocation();
   const unread = messages.items.filter((m) => !m.read).length;
   const wide = /^\/admin\/journal\/.+/.test(pathname);
+  const [mediaBytes, setMediaBytes] = useState(null);
 
   useEffect(() => {
     document.title = `${unread ? `(${unread}) ` : ''}Admin · Leevayle`;
   }, [unread]);
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    api.listMedia().then(
+      ({ items }) => setMediaBytes((items || []).reduce((sum, m) => sum + (m.size || 0), 0)),
+      () => setMediaBytes(0)
+    );
+  }, [status]);
+
+  const usedPct = mediaBytes == null ? 0 : Math.max(1, Math.min(100, (mediaBytes / FREE_KV_BYTES) * 100));
 
   return (
     <div className="admin">
@@ -101,6 +117,14 @@ function Shell({ onSignOut }) {
           </ul>
         </nav>
         <div className="side-foot">
+          <div className="side-storage" aria-label="Storage usage">
+            <div className="meter" role="img" aria-label={mediaBytes == null ? 'Loading storage' : `Images use ${formatBytes(mediaBytes)} of 1 GB`}>
+              <span style={{ width: `${usedPct}%` }} />
+            </div>
+            <p className="side-storage-label">
+              {mediaBytes == null ? 'Storage…' : `${formatBytes(mediaBytes) || '0 KB'} / 1 GB`}
+            </p>
+          </div>
           <a href="/" target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> View site<span className="sr-only"> (opens in a new tab)</span></a>
           <button type="button" onClick={onSignOut}><LogOut size={16} aria-hidden="true" /> Sign out</button>
         </div>
@@ -124,6 +148,7 @@ function Shell({ onSignOut }) {
             <Route path="journal/:id" element={<PostEditor />} />
             <Route path="messages" element={<Messages />} />
             <Route path="media" element={<Media />} />
+            <Route path="analytics" element={<Analytics />} />
             <Route path="settings" element={<Settings />} />
             <Route path="*" element={<Navigate to="/admin" replace />} />
           </Routes>

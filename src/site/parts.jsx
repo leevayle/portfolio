@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, Download, FileDown, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../lib/theme.jsx';
 import { ServiceIcon } from '../lib/icons.jsx';
+import { api } from '../lib/api.js';
 import { formatBytes } from '../lib/util.js';
 
 export function ThemeSwitch() {
@@ -183,10 +184,25 @@ export function CvDownload({ cvs }) {
     timer.current = setTimeout(() => setOpen(false), 160);
   };
 
+  const trackDownload = (c) => {
+    api.track({
+      type: 'download',
+      path: typeof window !== 'undefined' ? window.location.pathname : '/',
+      ua: typeof navigator !== 'undefined' ? navigator.userAgent : '',
+      cvId: c.fileId || c.id,
+      cvLabel: c.title || 'CV',
+    });
+  };
+
   // One CV: no menu needed, the button downloads it directly.
   if (list.length === 1) {
     return (
-      <a className="btn btn-main cv-single" href={`/api/cv/${list[0].fileId}`} download>
+      <a
+        className="btn btn-main cv-single"
+        href={`/api/cv/${list[0].fileId}`}
+        download
+        onClick={() => trackDownload(list[0])}
+      >
         <FileDown size={18} aria-hidden="true" /> Download CV
       </a>
     );
@@ -228,7 +244,13 @@ export function CvDownload({ cvs }) {
                 {c.description && <span>{c.description}</span>}
                 <span className="cv-meta">{/\.docx$/i.test(c.fileName) ? 'Word' : 'PDF'} · {formatBytes(c.size)}</span>
               </div>
-              <a className="cv-get" href={`/api/cv/${c.fileId}`} download aria-label={`Download CV: ${c.title}`}>
+              <a
+                className="cv-get"
+                href={`/api/cv/${c.fileId}`}
+                download
+                aria-label={`Download CV: ${c.title}`}
+                onClick={() => trackDownload(c)}
+              >
                 <Download size={16} aria-hidden="true" /> Download
               </a>
             </li>

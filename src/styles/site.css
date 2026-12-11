@@ -186,6 +186,13 @@
 .footer ul { display: flex; flex-wrap: wrap; gap: 8px 24px; list-style: none; margin: 0; padding: 0; }
 .footer ul a { color: var(--footer-ink); }
 .footer ul a:hover { color: #fff; }
+.footer-fineprint {
+  margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.08);
+  font-size: 0.72rem; line-height: 1.55; opacity: 0.72;
+}
+.footer-fineprint p { margin: 0; max-width: 52em; }
+.footer-privacy { color: var(--footer-ink); text-decoration: underline; text-underline-offset: 2px; }
+.footer-privacy:hover { color: #fff; }
 
 /* ---------- CTA band ---------- */
 .cta { padding-bottom: clamp(56px, 8vw, 96px);
