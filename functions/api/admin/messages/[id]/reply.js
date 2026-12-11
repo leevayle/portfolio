@@ -1,4 +1,4 @@
-import { json, fail, readJson } from '../../../_lib/http.js';
+import { json, fail, readJson } from '../../../../_lib/http.js';
 
 function escapeHtml(s) {
   return String(s || '')
