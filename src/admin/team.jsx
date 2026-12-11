@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Notice, Field, useToast } from './ui.jsx';
-import { TEAM_ROLES } from '../../functions/_lib/roles.js';
+import { TEAM_ROLES, normalizeRole } from '../../functions/_lib/roles.js';
 
 export default function TeamPanel() {
   const toast = useToast();
@@ -30,15 +30,18 @@ export default function TeamPanel() {
     }
     setBusy(true);
     try {
-      await api.createTeamUser({
+      const { user } = await api.createTeamUser({
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         password: form.password,
         role: form.role,
       });
+      setState((s) => ({
+        ...s,
+        users: [user, ...s.users.filter((existing) => existing.id !== user.id)],
+      }));
       toast({ message: 'Team member added. They can sign in with that email and password.' });
       setForm({ name: '', email: '', password: '', role: 'journal' });
-      load();
     } catch (err) {
       setFormError(err.message || 'Could not add team member.');
     } finally {
@@ -51,8 +54,8 @@ export default function TeamPanel() {
     setBusy(true);
     try {
       await api.deleteTeamUser(id);
+      setState((s) => ({ ...s, users: s.users.filter((user) => user.id !== id) }));
       toast({ message: 'Team member removed.' });
-      load();
     } catch (err) {
       toast({ kind: 'error', message: err.message || 'Could not remove member.' });
     } finally {
@@ -86,17 +89,27 @@ export default function TeamPanel() {
       </section>
 
       <section className="panel">
-        <h2>Team members</h2>
+        <div className="row between">
+          <h2>Team members ({state.users.length})</h2>
+          <button type="button" className="btn-a secondary sm" onClick={load}>Refresh list</button>
+        </div>
         <p className="field-hint">People who can sign in to manage content (blog, projects, messages). They use email + password — not the owner Cloudflare password.</p>
+        <p className="field-hint">
+          Members are stored in the Cloudflare KV binding <code>PORTFOLIO</code>, under <code>team:users</code>.
+          Passwords are stored as hashes. On sign-in, <code>/api/login</code> checks the team record and creates a
+          signed session in KV; admin requests then check that session’s role. Local and deployed environments can use different KV namespaces.
+        </p>
         {state.users.length === 0 ? (
-          <p className="field-hint">No team members yet.</p>
+          <p className="field-hint">No team members were returned by the current <code>PORTFOLIO</code> namespace.</p>
         ) : (
           <ul className="repeat" style={{ listStyle: 'none', padding: 0, margin: '0 0 16px' }}>
             {state.users.map((u) => (
               <li key={u.id} style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', padding: '10px 0', borderBottom: '1px solid var(--border)' }}>
                 <div style={{ flex: 1, minWidth: 160 }}>
                   <strong>{u.name || u.email}</strong>
-                  <span className="field-hint" style={{ display: 'block', margin: 0 }}>{u.email} · {u.role || 'editor'}</span>
+                  <span className="field-hint" style={{ display: 'block', margin: 0 }}>
+                    {u.email} · {TEAM_ROLES.find((role) => role.value === normalizeRole(u.role))?.label || u.role || 'Admin'}
+                  </span>
                 </div>
                 <button type="button" className="btn-a ghost" disabled={busy} onClick={() => removeUser(u.id, u.email)} aria-label={`Remove ${u.email}`}>
                   <Trash2 size={16} aria-hidden="true" /> Remove
