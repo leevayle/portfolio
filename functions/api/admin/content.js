@@ -1,32 +1,53 @@
 import { json, fail, readJson } from '../../_lib/http.js';
 import { validateContent } from '../../_lib/validate.js';
+import { contentSectionsForRole } from '../../_lib/roles.js';
+import { defaultContent } from '../../../src/data/defaultContent.js';
 
-export async function onRequestGet({ env }) {
-  const doc = await env.PORTFOLIO.get('content', 'json');
+export async function onRequestGet({ env, data }) {
+  const doc = await env.PORTFOLIO.get('content', 'json') || defaultContent;
+  const sections = contentSectionsForRole(data.session.role);
+  if (sections) {
+    const content = { rev: doc?.rev ?? 0, updatedAt: doc?.updatedAt };
+    for (const section of sections) content[section] = doc?.[section];
+    return json({ content });
+  }
+  if (data.session.role === 'messages') {
+    return json({ content: { rev: doc?.rev ?? 0, updatedAt: doc?.updatedAt, posts: [] } });
+  }
   return json({ content: doc });
 }
 
 // Saves the full content document. `rev` guards against two tabs overwriting each other.
-export async function onRequestPut({ request, env }) {
+export async function onRequestPut({ request, env, data }) {
   let body;
   try {
     body = await readJson(request, 4_000_000);
   } catch {
     return fail(400, 'bad_request', 'The content could not be read or is too large.');
   }
-  const next = body?.content;
-  const problem = validateContent(next);
-  if (problem) return fail(422, 'invalid', problem);
-
-  const current = await env.PORTFOLIO.get('content', 'json');
-  const currentRev = current?.rev ?? 0;
-  if ((next.rev ?? 0) !== currentRev) {
+  const submitted = body?.content;
+  const stored = await env.PORTFOLIO.get('content', 'json');
+  const current = stored || structuredClone(defaultContent);
+  const currentRev = current.rev ?? 0;
+  if ((submitted?.rev ?? 0) !== currentRev) {
     return fail(409, 'conflict', 'The site was changed somewhere else. Reload to get the latest version.');
   }
 
+  const sections = contentSectionsForRole(data.session.role);
+  let next = submitted;
+  if (sections) {
+    if (!submitted || typeof submitted !== 'object' || sections.some((section) => submitted[section] === undefined)) {
+      return fail(400, 'bad_request', 'The content could not be read.');
+    }
+    next = { ...current, rev: currentRev };
+    for (const section of sections) next[section] = submitted[section];
+  }
+  const problem = validateContent(next);
+  if (problem) return fail(422, 'invalid', problem);
+
   // Keep one backup per day (30 days), taken from the version about to be replaced.
   const today = new Date().toISOString().slice(0, 10);
-  if (current && (current.updatedAt || '').slice(0, 10) !== today) {
+  if (stored && (current.updatedAt || '').slice(0, 10) !== today) {
     const day = (current.updatedAt || today).slice(0, 10);
     await env.PORTFOLIO.put(`backup:${day}`, JSON.stringify(current), { expirationTtl: 60 * 60 * 24 * 30 });
   }

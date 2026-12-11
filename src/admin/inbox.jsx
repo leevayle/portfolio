@@ -11,18 +11,26 @@ const MessagesContext = createContext(null);
 
 // Loads messages once for the whole admin so the sidebar badge, Overview and the
 // Messages page always agree. Refreshes every 5 minutes and when the tab regains focus.
-export function MessagesProvider({ children }) {
-  const [state, setState] = useState({ status: 'loading', items: [], error: '' });
+export function MessagesProvider({ enabled = true, children }) {
+  const [state, setState] = useState({ status: enabled ? 'loading' : 'ready', items: [], error: '' });
 
   const load = useCallback((quiet = false) => {
+    if (!enabled) {
+      setState({ status: 'ready', items: [], error: '' });
+      return;
+    }
     if (!quiet) setState((s) => ({ ...s, status: 'loading' }));
     api.listMessages().then(
       ({ items }) => setState({ status: 'ready', items, error: '' }),
       (e) => setState((s) => (quiet && s.status === 'ready' ? s : { status: 'error', items: [], error: e.message }))
     );
-  }, []);
+  }, [enabled]);
 
   useEffect(() => {
+    if (!enabled) {
+      setState({ status: 'ready', items: [], error: '' });
+      return undefined;
+    }
     load();
     // Every list call counts against Cloudflare's free daily limit, so check gently and only while the tab is visible.
     const tick = setInterval(() => document.visibilityState === 'visible' && load(true), 5 * 60 * 1000);
@@ -32,7 +40,7 @@ export function MessagesProvider({ children }) {
       clearInterval(tick);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [load]);
+  }, [enabled, load]);
 
   const value = {
     ...state,

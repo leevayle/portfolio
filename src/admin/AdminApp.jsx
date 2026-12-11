@@ -7,6 +7,7 @@ import { formatBytes } from '../lib/util.js';
 import { ThemeSwitch } from '../site/parts.jsx';
 import { AdminProvider, useAdmin } from './store.jsx';
 import { Notice, ToastProvider } from './ui.jsx';
+import { normalizeRole } from '../../functions/_lib/roles.js';
 import Overview from './overview.jsx';
 import { Cvs, Journal, Projects, Services } from './collections.jsx';
 import { About, Settings } from './profile.jsx';
@@ -58,7 +59,6 @@ function Login({ onDone, notice }) {
             value={email}
             onChange={(e) => { setEmail(e.target.value); setError(''); }}
           />
-          <p className="field-hint" style={{ margin: 0 }}>Owner: use your ADMIN_EMAIL if set, or leave blank and use the Cloudflare password only.</p>
         </div>
         <div className="field" data-invalid={Boolean(error)}>
           <label htmlFor="pw">Password</label>
@@ -108,10 +108,14 @@ const NAV = [
 
 const FREE_KV_BYTES = 1024 * 1024 * 1024;
 
-function Shell({ onSignOut }) {
+function Shell({ onSignOut, user }) {
   const { status, error, reload } = useAdmin();
   const messages = useMessages();
   const { pathname } = useLocation();
+  const role = normalizeRole(user?.role);
+  const journalOnly = role === 'journal';
+  const contentOnly = role === 'content';
+  const messagesOnly = role === 'messages';
   const unread = messages.items.filter((m) => !m.read).length;
   const wide = /^\/admin\/journal\/.+/.test(pathname);
   const [mediaBytes, setMediaBytes] = useState(null);
@@ -121,14 +125,21 @@ function Shell({ onSignOut }) {
   }, [unread]);
 
   useEffect(() => {
-    if (status !== 'ready') return;
+    if (status !== 'ready' || journalOnly || messagesOnly) return;
     api.listMedia().then(
       ({ items }) => setMediaBytes((items || []).reduce((sum, m) => sum + (m.size || 0), 0)),
       () => setMediaBytes(0)
     );
-  }, [status]);
+  }, [status, journalOnly, messagesOnly]);
 
   const usedPct = mediaBytes == null ? 0 : Math.max(1, Math.min(100, (mediaBytes / FREE_KV_BYTES) * 100));
+  const visibleNav = NAV.filter(([to]) => {
+    if (journalOnly) return to === '/admin/journal';
+    if (messagesOnly) return to === '/admin/messages';
+    if (contentOnly) return ['/admin/projects', '/admin/services', '/admin/about', '/admin/cv', '/admin/media'].includes(to);
+    return true;
+  });
+  const home = journalOnly ? '/admin/journal' : messagesOnly ? '/admin/messages' : contentOnly ? '/admin/projects' : '/admin';
 
   return (
     <div className="admin">
@@ -139,7 +150,7 @@ function Shell({ onSignOut }) {
         </div>
         <nav aria-label="Admin">
           <ul>
-            {NAV.map(([to, label, Icon, end]) => (
+            {visibleNav.map(([to, label, Icon, end]) => (
               <li key={to}>
                 <NavLink to={to} end={end}>
                   <Icon size={18} aria-hidden="true" /> {label}
@@ -153,14 +164,16 @@ function Shell({ onSignOut }) {
           </ul>
         </nav>
         <div className="side-foot">
-          <div className="side-storage" aria-label="Storage usage">
-            <div className="meter" role="img" aria-label={mediaBytes == null ? 'Loading storage' : `Images use ${formatBytes(mediaBytes)} of 1 GB`}>
-              <span style={{ width: `${usedPct}%` }} />
+          {!journalOnly && !messagesOnly && (
+            <div className="side-storage" aria-label="Storage usage">
+              <div className="meter" role="img" aria-label={mediaBytes == null ? 'Loading storage' : `Images use ${formatBytes(mediaBytes)} of 1 GB`}>
+                <span style={{ width: `${usedPct}%` }} />
+              </div>
+              <p className="side-storage-label">
+                {mediaBytes == null ? 'Storage…' : `${formatBytes(mediaBytes) || '0 KB'} / 1 GB`}
+              </p>
             </div>
-            <p className="side-storage-label">
-              {mediaBytes == null ? 'Storage…' : `${formatBytes(mediaBytes) || '0 KB'} / 1 GB`}
-            </p>
-          </div>
+          )}
           <a href="/" target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> View site<span className="sr-only"> (opens in a new tab)</span></a>
           <button type="button" onClick={onSignOut}><LogOut size={16} aria-hidden="true" /> Sign out</button>
         </div>
@@ -175,23 +188,49 @@ function Shell({ onSignOut }) {
         )}
         {status === 'ready' && (
           <Routes>
-            <Route index element={<Overview />} />
-            <Route path="projects" element={<Projects />} />
-            <Route path="services" element={<Services />} />
-            <Route path="about" element={<About />} />
-            <Route path="cv" element={<Cvs />} />
-            <Route path="journal" element={<Journal />} />
-            <Route path="journal/:id" element={<PostEditor />} />
-            <Route path="messages" element={<Messages />} />
-            <Route path="messages/:id" element={<MessageDetail />} />
-            <Route path="media" element={<Media />} />
-            <Route path="analytics" element={<Analytics />} />
-            <Route path="analytics/views" element={<Analytics section="views" />} />
-            <Route path="analytics/views/:ip" element={<Analytics section="device" />} />
-            <Route path="analytics/downloads" element={<Analytics section="downloads" />} />
-            <Route path="analytics/countries" element={<Analytics section="countries" />} />
-            <Route path="settings" element={<Settings />} />
-            <Route path="*" element={<Navigate to="/admin" replace />} />
+            {journalOnly ? (
+              <>
+                <Route path="journal" element={<Journal />} />
+                <Route path="journal/:id" element={<PostEditor />} />
+                <Route path="*" element={<Navigate to={home} replace />} />
+              </>
+            ) : messagesOnly ? (
+              <>
+                <Route path="messages" element={<Messages />} />
+                <Route path="messages/:id" element={<MessageDetail />} />
+                <Route path="*" element={<Navigate to={home} replace />} />
+              </>
+            ) : contentOnly ? (
+              <>
+                <Route index element={<Navigate to={home} replace />} />
+                <Route path="projects" element={<Projects />} />
+                <Route path="services" element={<Services />} />
+                <Route path="about" element={<About />} />
+                <Route path="cv" element={<Cvs />} />
+                <Route path="media" element={<Media />} />
+                <Route path="*" element={<Navigate to={home} replace />} />
+              </>
+            ) : (
+              <>
+                <Route index element={<Overview />} />
+                <Route path="projects" element={<Projects />} />
+                <Route path="services" element={<Services />} />
+                <Route path="about" element={<About />} />
+                <Route path="cv" element={<Cvs />} />
+                <Route path="journal" element={<Journal />} />
+                <Route path="journal/:id" element={<PostEditor />} />
+                <Route path="messages" element={<Messages />} />
+                <Route path="messages/:id" element={<MessageDetail />} />
+                <Route path="media" element={<Media />} />
+                <Route path="analytics" element={<Analytics />} />
+                <Route path="analytics/views" element={<Analytics section="views" />} />
+                <Route path="analytics/views/:ip" element={<Analytics section="device" />} />
+                <Route path="analytics/downloads" element={<Analytics section="downloads" />} />
+                <Route path="analytics/countries" element={<Analytics section="countries" />} />
+                <Route path="settings" element={<Settings />} />
+                <Route path="*" element={<Navigate to="/admin" replace />} />
+              </>
+            )}
           </Routes>
         )}
       </main>
@@ -205,8 +244,8 @@ export default function AdminApp() {
 
   const check = useCallback(async () => {
     try {
-      await api.session();
-      setAuth({ status: 'in' });
+      const result = await api.session();
+      setAuth({ status: 'in', user: result.user });
     } catch (e) {
       if (e.status === 401) setAuth({ status: 'out' });
       else setAuth({ status: 'problem', error: e });
@@ -247,9 +286,9 @@ export default function AdminApp() {
 
   return (
     <ToastProvider>
-      <AdminProvider onSignedOut={signedOut}>
-        <MessagesProvider>
-          <Shell onSignOut={signOut} />
+      <AdminProvider onSignedOut={signedOut} user={auth.user}>
+        <MessagesProvider enabled={['owner', 'admin', 'superadmin', 'messages'].includes(normalizeRole(auth.user?.role))}>
+          <Shell onSignOut={signOut} user={auth.user} />
         </MessagesProvider>
       </AdminProvider>
     </ToastProvider>

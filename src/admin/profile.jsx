@@ -6,6 +6,7 @@ import SessionsPanel from './sessions.jsx';
 import BackupPanel from './backup.jsx';
 import TeamPanel from './team.jsx';
 import { safeHref, uid } from '../lib/util.js';
+import { isSuperadmin } from '../../functions/_lib/roles.js';
 
 function useDraft(source) {
   const [draft, setDraft] = useState(() => structuredClone(source));
@@ -194,7 +195,7 @@ const SETTINGS_TABS = [
 ];
 
 export function Settings() {
-  const { doc, save } = useAdmin();
+  const { doc, save, user } = useAdmin();
   const { draft, setDraft, dirty, discard, markSaved } = useDraft(doc.site);
   const [errors, setErrors] = useState({});
   const [tab, setTab] = useState('site');
@@ -249,7 +250,7 @@ export function Settings() {
       <ErrorSummary errors={errors} labels={{ name: 'Name', email: 'Email', seoUrl: 'Site address' }} />
 
       <div className="settings-tabs" role="tablist" aria-label="Settings sections">
-        {SETTINGS_TABS.map((t) => (
+        {SETTINGS_TABS.filter((t) => isSuperadmin(user?.role) || !['security', 'team', 'backup'].includes(t.id)).map((t) => (
           <button
             key={t.id}
             type="button"
@@ -356,7 +357,7 @@ export function Settings() {
         </section>
       )}
 
-      {tab === 'security' && (
+      {tab === 'security' && isSuperadmin(user?.role) && (
         <>
           <section className="panel" role="tabpanel">
             <h2>Spam protection</h2>
@@ -369,13 +370,13 @@ export function Settings() {
         </>
       )}
 
-      {tab === 'team' && (
+      {tab === 'team' && isSuperadmin(user?.role) && (
         <div role="tabpanel">
           <TeamPanel />
         </div>
       )}
 
-      {tab === 'backup' && (
+      {tab === 'backup' && isSuperadmin(user?.role) && (
         <div role="tabpanel">
           <BackupPanel />
         </div>

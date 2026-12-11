@@ -1,3 +1,5 @@
+import { normalizeRole } from './roles.js';
+
 // Password login. Each sign-in creates a session record in KV, so every session can be
 // listed and revoked. The cookie holds a signed pointer to that record.
 
@@ -44,12 +46,8 @@ export async function hashPassword(env, password) {
 }
 
 export async function loadTeamUsers(env) {
-  try {
-    const raw = await env.PORTFOLIO.get(TEAM_KEY, 'json');
-    return Array.isArray(raw) ? raw : [];
-  } catch {
-    return [];
-  }
+  const raw = await env.PORTFOLIO.get(TEAM_KEY, 'json');
+  return Array.isArray(raw) ? raw : [];
 }
 
 export async function saveTeamUsers(env, users) {
@@ -72,11 +70,11 @@ export async function authenticate(env, email, password) {
   // Team members
   if (em && pw) {
     const users = await loadTeamUsers(env);
-    const found = users.find((u) => u.email === em);
+    const found = users.find((u) => String(u.email || '').trim().toLowerCase() === em);
     if (found) {
       const attempt = await hashPassword(env, pw);
-      if (same(attempt, found.passwordHash)) {
-        return { ok: true, user: { id: found.id, email: found.email, name: found.name || found.email, role: found.role || 'editor' } };
+      if (found.passwordHash && same(attempt, found.passwordHash)) {
+        return { ok: true, user: { id: found.id, email: em, name: found.name || em, role: normalizeRole(found.role) } };
       }
     }
   }

@@ -48,6 +48,7 @@ Read **SECURITY.md** once after your first deploy. It lists what the code alread
 - **CV:** add one CV per area, for example Digital marketing and Software development, and upload a PDF or Word file for each. Visitors see a **Download CV** button on the home and About pages. Hovering it (or tapping on a phone) opens a menu where they pick a CV and press Download. With only one published CV the button downloads it directly. A version with no file, or set to Draft, is not shown and its file cannot be fetched. Replacing a file deletes the old one. Files can be up to 10 MB.
 - **Messages:** what visitors send from the contact form, kept for a year. The Messages link shows a red bubble with the number of unread messages, which also appears in the browser tab title. It refreshes every minute.
 - **Media:** every uploaded image. Images that are in use cannot be deleted.
+- **Team roles:** choose Journal/posts, Site content, Messages, Admin or Superadmin when adding a member. Journal/posts members only see and edit journal content (with access to images and videos used by posts); Site content members manage projects, services, About and CV; Messages members only see the inbox. Admins can manage the rest of the site but not team members, sessions or backups. Superadmins can manage everything, including team access and security settings. The owner account always has full access.
 - Deleting a project, service or post can be undone from the message that appears for 10 seconds.
 - Changes appear on the public site within about 20 seconds.
 

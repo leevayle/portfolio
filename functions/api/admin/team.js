@@ -1,8 +1,9 @@
 import { json, fail, readJson } from '../../_lib/http.js';
 import { loadTeamUsers, saveTeamUsers, hashPassword } from '../../_lib/auth.js';
+import { TEAM_ROLES } from '../../_lib/roles.js';
 
 function uid() {
-  return Math.random().toString(36).slice(2, 10);
+  return crypto.randomUUID();
 }
 
 export async function onRequestGet({ env }) {
@@ -24,11 +25,15 @@ export async function onRequestPost({ request, env }) {
   const email = String(body?.email || '').trim().toLowerCase();
   const name = String(body?.name || '').trim().slice(0, 80);
   const password = String(body?.password || '');
+  const role = String(body?.role || '');
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return fail(400, 'bad_request', 'Enter a valid email address.');
   }
   if (password.length < 10) {
     return fail(400, 'bad_request', 'Password must be at least 10 characters.');
+  }
+  if (!TEAM_ROLES.some((option) => option.value === role)) {
+    return fail(400, 'bad_request', 'Choose a valid team role.');
   }
   const ownerEmail = String(env.ADMIN_EMAIL || '').trim().toLowerCase();
   if (ownerEmail && email === ownerEmail) {
@@ -36,7 +41,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   const users = await loadTeamUsers(env);
-  if (users.some((u) => u.email === email)) {
+  if (users.some((u) => String(u.email || '').trim().toLowerCase() === email)) {
     return fail(409, 'exists', 'A team member with that email already exists.');
   }
   const passwordHash = await hashPassword(env, password);
@@ -44,7 +49,7 @@ export async function onRequestPost({ request, env }) {
     id: uid(),
     email,
     name: name || email.split('@')[0],
-    role: 'editor',
+    role,
     passwordHash,
     createdAt: new Date().toISOString(),
   };

@@ -1,5 +1,6 @@
 import { describeError, fail, requireKV, sameOrigin } from '../../_lib/http.js';
 import { configProblem, getSession } from '../../_lib/auth.js';
+import { canAccessAdminPath } from '../../_lib/roles.js';
 
 // Runs before every /api/admin/* request.
 export async function onRequest({ request, env, next, data }) {
@@ -13,6 +14,9 @@ export async function onRequest({ request, env, next, data }) {
     if (!session) return fail(401, 'signed_out', 'Sign in to continue.');
     data.session = session;
 
+    if (!canAccessAdminPath(session.role, new URL(request.url).pathname, request.method)) {
+      return fail(403, 'forbidden', 'Your team role does not have access to this section.');
+    }
     if (request.method !== 'GET' && !sameOrigin(request)) {
       return fail(403, 'bad_origin', 'Request blocked.');
     }

@@ -2,11 +2,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { Notice, Field, useToast } from './ui.jsx';
+import { TEAM_ROLES } from '../../functions/_lib/roles.js';
 
 export default function TeamPanel() {
   const toast = useToast();
   const [state, setState] = useState({ status: 'loading', users: [], ownerEmail: '', error: '' });
-  const [form, setForm] = useState({ name: '', email: '', password: '' });
+  const [form, setForm] = useState({ name: '', email: '', password: '', role: 'journal' });
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -33,9 +34,10 @@ export default function TeamPanel() {
         name: form.name.trim(),
         email: form.email.trim().toLowerCase(),
         password: form.password,
+        role: form.role,
       });
       toast({ message: 'Team member added. They can sign in with that email and password.' });
-      setForm({ name: '', email: '', password: '' });
+      setForm({ name: '', email: '', password: '', role: 'journal' });
       load();
     } catch (err) {
       setFormError(err.message || 'Could not add team member.');
@@ -117,6 +119,13 @@ export default function TeamPanel() {
           </div>
           <Field label="Password" hint="At least 10 characters. Share it with them securely.">
             {(p) => <input {...p} className="input" type="password" autoComplete="new-password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))} />}
+          </Field>
+          <Field label="Role" hint="Their role controls which admin sections and API actions they can access.">
+            {(p) => (
+              <select {...p} className="select" value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
+                {TEAM_ROLES.map((role) => <option key={role.value} value={role.value}>{role.label}</option>)}
+              </select>
+            )}
           </Field>
           <div className="row">
             <button type="submit" className="btn-a primary" disabled={busy}>

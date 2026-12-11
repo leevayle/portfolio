@@ -2,5 +2,6 @@ import { json } from '../../_lib/http.js';
 
 // Reaching this point means the middleware accepted the session cookie.
 export async function onRequestGet({ data }) {
-  return json({ ok: true, sessionId: data.session.id });
+  const { id, email, name, role } = data.session;
+  return json({ ok: true, sessionId: id, user: { email, name, role } });
 }

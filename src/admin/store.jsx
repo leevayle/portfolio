@@ -7,7 +7,7 @@ const AdminContext = createContext(null);
 
 // Holds the full content document. Every change goes through save(), which sends
 // the whole document to the server and queues saves so they never overlap.
-export function AdminProvider({ onSignedOut, children }) {
+export function AdminProvider({ onSignedOut, user, children }) {
   const [state, setState] = useState({ status: 'loading', doc: null, error: null });
   const docRef = useRef(null);
   const queue = useRef(Promise.resolve());
@@ -63,7 +63,7 @@ export function AdminProvider({ onSignedOut, children }) {
     Object.assign(d, withDefaults(content, defaultContent), { rev });
   }), [save]);
 
-  return <AdminContext.Provider value={{ ...state, save, restore, reload: load }}>{children}</AdminContext.Provider>;
+  return <AdminContext.Provider value={{ ...state, user, save, restore, reload: load }}>{children}</AdminContext.Provider>;
 }
 
 export const useAdmin = () => useContext(AdminContext);
