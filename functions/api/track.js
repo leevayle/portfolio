@@ -29,11 +29,12 @@ async function loadStore(kv) {
   return {
     events: [],
     downloads: [],
-    totals: { visits: 0, uniqueIps: 0, downloads: 0, projectViews: 0 },
+    totals: { visits: 0, uniqueIps: 0, uniqueDevices: 0, downloads: 0, projectViews: 0 },
     byPath: {},
     byCountry: {},
     byDevice: {},
     ips: {},
+    devices: {},
   };
 }
 
@@ -63,6 +64,8 @@ export async function onRequestPost(ctx) {
   const cvId = String(body.cvId || '').slice(0, 80);
   const cvLabel = String(body.cvLabel || '').slice(0, 120);
   const projectId = String(body.projectId || '').slice(0, 80);
+  // Client-generated stable id (localStorage). Prefer this over IP for "unique devices".
+  const deviceId = String(body.deviceId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
 
   const ip = clientIp(ctx.request).slice(0, 64);
   const country = clientCountry(ctx.request, ctx.request.cf).slice(0, 8);
@@ -72,45 +75,61 @@ export async function onRequestPost(ctx) {
 
   const store = await loadStore(ctx.env.PORTFOLIO);
 
-  const event = { at, path, type, ip, country, city, ua, referrer, device, cvId, cvLabel, projectId };
+  const event = { at, path, type, ip, country, city, ua, referrer, device, deviceId, cvId, cvLabel, projectId };
   store.events = [event, ...(store.events || [])].slice(0, MAX_EVENTS);
 
-  store.totals = store.totals || { visits: 0, uniqueIps: 0, downloads: 0, projectViews: 0 };
+  store.totals = store.totals || { visits: 0, uniqueIps: 0, uniqueDevices: 0, downloads: 0, projectViews: 0 };
   store.byPath = store.byPath || {};
   store.byCountry = store.byCountry || {};
   store.byDevice = store.byDevice || {};
   store.ips = store.ips || {};
+  store.devices = store.devices || {};
 
-  if (type === 'view' || type === 'project') {
-    store.totals.visits = (store.totals.visits || 0) + 1;
-    store.byPath[path] = (store.byPath[path] || 0) + 1;
-    if (country) store.byCountry[country] = (store.byCountry[country] || 0) + 1;
-    store.byDevice[device] = (store.byDevice[device] || 0) + 1;
+  const bumpUnique = () => {
+    if (deviceId) {
+      if (!store.devices[deviceId]) {
+        store.devices[deviceId] = 1;
+        store.totals.uniqueDevices = (store.totals.uniqueDevices || 0) + 1;
+      } else {
+        store.devices[deviceId] += 1;
+      }
+    }
     if (ip && !store.ips[ip]) {
       store.ips[ip] = 1;
       store.totals.uniqueIps = (store.totals.uniqueIps || 0) + 1;
     } else if (ip) {
       store.ips[ip] = (store.ips[ip] || 0) + 1;
     }
+  };
+
+  if (type === 'view' || type === 'project') {
+    store.totals.visits = (store.totals.visits || 0) + 1;
+    store.byPath[path] = (store.byPath[path] || 0) + 1;
+    if (country) store.byCountry[country] = (store.byCountry[country] || 0) + 1;
+    store.byDevice[device] = (store.byDevice[device] || 0) + 1;
+    bumpUnique();
     if (type === 'project') store.totals.projectViews = (store.totals.projectViews || 0) + 1;
   }
 
   if (type === 'download') {
     store.totals.downloads = (store.totals.downloads || 0) + 1;
     store.downloads = [
-      { at, ip, country, city, device, cvId, cvLabel, ua, path },
+      { at, ip, country, city, device, deviceId, cvId, cvLabel, ua, path },
       ...(store.downloads || []),
     ].slice(0, MAX_DOWNLOADS);
     store.byDevice[device] = (store.byDevice[device] || 0) + 1;
     if (country) store.byCountry[country] = (store.byCountry[country] || 0) + 1;
+    bumpUnique();
   }
 
-  // Keep ips map from growing forever
-  const ipKeys = Object.keys(store.ips);
-  if (ipKeys.length > 2000) {
-    const keep = {};
-    ipKeys.slice(-1500).forEach((k) => { keep[k] = store.ips[k]; });
-    store.ips = keep;
+  // Keep maps from growing forever
+  for (const [mapKey, limit] of [['ips', 2000], ['devices', 2000]]) {
+    const keys = Object.keys(store[mapKey] || {});
+    if (keys.length > limit) {
+      const keep = {};
+      keys.slice(-(limit - 500)).forEach((k) => { keep[k] = store[mapKey][k]; });
+      store[mapKey] = keep;
+    }
   }
 
   try {

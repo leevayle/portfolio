@@ -11,6 +11,7 @@ import Overview from './overview.jsx';
 import { Cvs, Journal, Projects, Services } from './collections.jsx';
 import { About, Settings } from './profile.jsx';
 import Messages, { MessagesProvider, useMessages } from './inbox.jsx';
+import MessageDetail from './MessageDetail.jsx';
 import PostEditor from './PostEditor.jsx';
 import Media from './media.jsx';
 import Analytics from './analytics.jsx';
@@ -182,6 +183,7 @@ function Shell({ onSignOut }) {
             <Route path="journal" element={<Journal />} />
             <Route path="journal/:id" element={<PostEditor />} />
             <Route path="messages" element={<Messages />} />
+            <Route path="messages/:id" element={<MessageDetail />} />
             <Route path="media" element={<Media />} />
             <Route path="analytics" element={<Analytics />} />
             <Route path="analytics/views" element={<Analytics section="views" />} />

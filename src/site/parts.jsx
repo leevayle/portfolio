@@ -4,7 +4,7 @@ import { ChevronDown, Download, FileDown, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../lib/theme.jsx';
 import { ServiceIcon } from '../lib/icons.jsx';
 import { api } from '../lib/api.js';
-import { formatBytes } from '../lib/util.js';
+import { formatBytes, getDeviceId } from '../lib/util.js';
 
 export function ThemeSwitch() {
   const { theme, toggle } = useTheme();
@@ -191,6 +191,7 @@ export function CvDownload({ cvs }) {
       ua: typeof navigator !== 'undefined' ? navigator.userAgent : '',
       cvId: c.fileId || c.id,
       cvLabel: c.title || 'CV',
+      deviceId: getDeviceId(),
     });
   };
 

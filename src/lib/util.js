@@ -74,3 +74,20 @@ export function timeAgo(iso) {
   if (day < 30) return `${day} ${day === 1 ? 'day' : 'days'} ago`;
   return formatDate(iso);
 }
+
+
+/** Stable first-party device id (survives IP changes; distinguishes devices on shared IPs). */
+export function getDeviceId() {
+  try {
+    const key = 'lv_device_id';
+    let id = localStorage.getItem(key);
+    if (!id || id.length < 16) {
+      id = (crypto.randomUUID && crypto.randomUUID()) ||
+        `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}${Math.random().toString(36).slice(2)}`;
+      localStorage.setItem(key, id);
+    }
+    return id;
+  } catch {
+    return '';
+  }
+}

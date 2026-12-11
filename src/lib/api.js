@@ -88,6 +88,7 @@ export const api = {
   getMessage: (id) => request(`/api/admin/messages/${id}`),
   markMessage: (id, read) => send('PATCH', `/api/admin/messages/${id}`, { read }),
   deleteMessage: (id) => send('DELETE', `/api/admin/messages/${id}`),
+  replyMessage: (id, body) => send('POST', `/api/admin/messages/${id}/reply`, body),
 
   getAnalytics: () => request('/api/admin/analytics'),
   clearAnalytics: () => send('DELETE', '/api/admin/analytics'),

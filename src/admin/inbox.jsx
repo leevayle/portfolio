@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Mail, Trash2 } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { ConfirmDialog, Drawer, Notice, useToast } from './ui.jsx';
@@ -106,14 +107,14 @@ export default function Messages() {
         <ul className="messages">
           {items.map((m) => (
             <li key={m.id} data-unread={!m.read}>
-              <button type="button" onClick={() => view(m)}>
+              <Link to={`/admin/messages/${m.id}`}>
                 <span className="who">
                   {!m.read && <span className="badge" data-kind="live">New</span>}
                   <strong>{m.name}</strong>
                 </span>
                 <span className="subject">{m.subject || m.message.slice(0, 90)}</span>
                 <time dateTime={m.createdAt}>{when(m.createdAt)}</time>
-              </button>
+              </Link>
             </li>
           ))}
         </ul>
@@ -129,8 +130,11 @@ export default function Messages() {
             </dl>
             <p className="message-body">{open.message}</p>
             <div className="row wrap">
-              <a className="btn-a primary" href={`mailto:${open.email}?subject=${encodeURIComponent('Re: ' + (open.subject || 'Your message'))}`}>
-                <Mail size={16} aria-hidden="true" /> Reply by email
+              <Link className="btn-a primary" to={`/admin/messages/${open.id}`}>
+                <Mail size={16} aria-hidden="true" /> Open & reply
+              </Link>
+              <a className="btn-a secondary" href={`mailto:${open.email}?subject=${encodeURIComponent('Re: ' + (open.subject || 'Your message'))}`}>
+                Reply in email app
               </a>
               <button type="button" className="btn-a secondary" onClick={() => markUnread(open)}>Mark as unread</button>
               <button type="button" className="btn-a ghost danger" onClick={() => setDel(open)}>

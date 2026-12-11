@@ -175,13 +175,16 @@ dialog.modal.wide { width: min(860px, 94vw); max-height: 90vh; }
 
 .messages { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--border); }
 .messages li + li { border-top: 1px solid var(--border); }
-.messages button { display: grid; grid-template-columns: 180px 1fr auto; gap: 16px; align-items: center; width: 100%; padding: 14px 18px; border: 0; background: none; text-align: left; cursor: pointer; }
-.messages button:hover { background: var(--bg-alt); }
+.messages button, .messages a {
+  display: grid; grid-template-columns: 180px 1fr auto; gap: 16px; align-items: center; width: 100%; padding: 14px 18px; border: 0; background: none; text-align: left; cursor: pointer;
+  color: inherit; text-decoration: none; font: inherit;
+}
+.messages button:hover, .messages a:hover { background: var(--bg-alt); }
 .messages .who { display: flex; gap: 8px; align-items: center; color: var(--heading); }
 .messages li[data-unread='false'] strong { font-weight: 400; }
 .messages .subject { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .messages time { font-size: 0.85rem; }
-@media (max-width: 760px) { .messages button { grid-template-columns: 1fr; gap: 2px; } }
+@media (max-width: 760px) { .messages button, .messages a { grid-template-columns: 1fr; gap: 2px; } }
 
 /* Media */
 .media-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; }

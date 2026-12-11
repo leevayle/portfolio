@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useContent } from '../lib/content.jsx';
 import { api } from '../lib/api.js';
-import { safeHref } from '../lib/util.js';
+import { getDeviceId, safeHref } from '../lib/util.js';
 import { ThemeSwitch } from './parts.jsx';
 
 export default function SiteLayout() {
@@ -27,6 +27,7 @@ export default function SiteLayout() {
       referrer: document.referrer || '',
       ua: navigator.userAgent || '',
       projectId: isProject ? pathname.split('/').pop() : '',
+      deviceId: getDeviceId(),
     });
   }, [pathname]);
 

@@ -20,14 +20,17 @@ function pathLabel(path) {
   return path;
 }
 
-/** Group events by IP into device sessions */
-function groupByIp(events) {
+/** Group events by stable deviceId (fallback to IP when older events lack deviceId). */
+function groupByDevice(events) {
   const map = new Map();
   for (const e of events || []) {
-    const ip = e.ip || 'unknown';
-    if (!map.has(ip)) {
-      map.set(ip, {
-        ip,
+    const key = e.deviceId || `ip:${e.ip || 'unknown'}`;
+    if (!map.has(key)) {
+      map.set(key, {
+        id: key,
+        deviceId: e.deviceId || '',
+        ip: e.ip || '',
+        ips: new Set(),
         country: e.country || '',
         city: e.city || '',
         ua: e.ua || '',
@@ -40,9 +43,10 @@ function groupByIp(events) {
         views: 0,
       });
     }
-    const g = map.get(ip);
+    const g = map.get(key);
     g.events.push(e);
     g.paths.push(pathLabel(e.path));
+    if (e.ip) g.ips.add(e.ip);
     if (e.at < g.firstAt) g.firstAt = e.at;
     if (e.at > g.lastAt) g.lastAt = e.at;
     if (e.type === 'download') g.downloads += 1;
@@ -50,8 +54,12 @@ function groupByIp(events) {
     if (e.country) g.country = e.country;
     if (e.city) g.city = e.city;
     if (e.ua) g.ua = e.ua;
+    if (e.ip) g.ip = e.ip;
+    if (e.deviceId) g.deviceId = e.deviceId;
   }
-  return [...map.values()].sort((a, b) => (b.lastAt || '').localeCompare(a.lastAt || ''));
+  return [...map.values()]
+    .map((g) => ({ ...g, ips: [...g.ips] }))
+    .sort((a, b) => (b.lastAt || '').localeCompare(a.lastAt || ''));
 }
 
 function durationLabel(firstAt, lastAt) {
@@ -89,12 +97,12 @@ function Card({ to, icon: Icon, label, value, detail }) {
 
 function Dashboard({ data, onRefresh, onClear, busy }) {
   useTitle('Analytics · Admin');
-  const totals = data.totals || { visits: 0, uniqueIps: 0, downloads: 0, projectViews: 0 };
+  const totals = data.totals || { visits: 0, uniqueIps: 0, uniqueDevices: 0, downloads: 0, projectViews: 0 };
   const byPath = data.byPath || {};
   const byCountry = data.byCountry || {};
   const byDevice = data.byDevice || {};
   const downloads = data.downloads || [];
-  const devices = useMemo(() => groupByIp(data.events || []), [data.events]);
+  const devices = useMemo(() => groupByDevice(data.events || []), [data.events]);
 
   return (
     <>
@@ -113,7 +121,7 @@ function Dashboard({ data, onRefresh, onClear, busy }) {
 
       <div className="analytics-cards">
         <Card to="/admin/analytics/views" icon={Eye} label="Page views" value={totals.visits} detail="All recorded views" />
-        <Card to="/admin/analytics/views" icon={Users} label="Devices / IPs" value={totals.uniqueIps} detail="Unique addresses" />
+        <Card to="/admin/analytics/views" icon={Users} label="Devices" value={totals.uniqueDevices || totals.uniqueIps || 0} detail={`${totals.uniqueIps || 0} unique IPs`} />
         <Card to="/admin/analytics/downloads" icon={Download} label="CV downloads" value={totals.downloads} detail="All CV types" />
         <Card to="/admin/analytics/views" icon={MapPin} label="Project views" value={totals.projectViews} detail="Portfolio projects" />
         <Card to="/admin/analytics/countries" icon={Globe} label="Countries" value={Object.keys(byCountry).length} detail="Distinct countries" />
@@ -152,7 +160,7 @@ function Dashboard({ data, onRefresh, onClear, busy }) {
                 const dev = describeDevice(d.ua);
                 return (
                   <li key={d.ip} style={{ padding: '8px 0', borderBottom: '1px solid var(--border)' }}>
-                    <Link to={`/admin/analytics/views/${encodeURIComponent(d.ip)}`} style={{ color: 'inherit', textDecoration: 'none' }}>
+                    <Link to={`/admin/analytics/views/${encodeURIComponent(d.id)}`} style={{ color: 'inherit', textDecoration: 'none' }}>
                       <strong style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                         {dev.mobile ? <Smartphone size={14} /> : <Monitor size={14} />}
                         {d.ip}
@@ -213,7 +221,7 @@ function Dashboard({ data, onRefresh, onClear, busy }) {
 
 function ViewsList({ data }) {
   useTitle('Page views · Analytics');
-  const devices = useMemo(() => groupByIp(data.events || []), [data.events]);
+  const devices = useMemo(() => groupByDevice(data.events || []), [data.events]);
 
   return (
     <>
@@ -248,14 +256,15 @@ function ViewsList({ data }) {
                 return (
                   <tr key={d.ip} style={{ borderBottom: '1px solid var(--border)' }}>
                     <td style={{ padding: '10px 8px' }}>
-                      <Link to={`/admin/analytics/views/${encodeURIComponent(d.ip)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, color: 'var(--heading)' }}>
+                      <Link to={`/admin/analytics/views/${encodeURIComponent(d.id)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, color: 'var(--heading)' }}>
                         {dev.mobile ? <Smartphone size={16} /> : <Monitor size={16} />}
                         {dev.mobile ? 'Mobile' : 'Desktop'}
                       </Link>
                     </td>
                     <td style={{ padding: '10px 8px' }}>{dev.label}</td>
                     <td style={{ padding: '10px 8px', fontFamily: 'monospace', fontSize: '0.85em' }}>
-                      <Link to={`/admin/analytics/views/${encodeURIComponent(d.ip)}`}>{d.ip}</Link>
+                      <Link to={`/admin/analytics/views/${encodeURIComponent(d.id)}`}>{d.ip || d.deviceId?.slice(0, 12) || '—'}</Link>
+                      {d.ips && d.ips.length > 1 && <span className="field-hint" style={{ display: 'block', margin: 0 }}>{d.ips.length} IPs</span>}
                     </td>
                     <td style={{ padding: '10px 8px' }}>{d.country || '—'}{d.city ? ` · ${d.city}` : ''}</td>
                     <td style={{ padding: '10px 8px' }}>{durationLabel(d.firstAt, d.lastAt)}</td>
@@ -275,8 +284,8 @@ function ViewsList({ data }) {
 
 function DeviceDetail({ data, ip }) {
   useTitle(`${ip} · Analytics`);
-  const devices = useMemo(() => groupByIp(data.events || []), [data.events]);
-  const device = devices.find((d) => d.ip === ip);
+  const devices = useMemo(() => groupByDevice(data.events || []), [data.events]);
+  const device = devices.find((d) => d.id === ip || d.deviceId === ip || d.ip === ip);
 
   if (!device) {
     return (
