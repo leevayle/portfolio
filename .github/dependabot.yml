@@ -1,11 +1,31 @@
+# Put this file at .github/dependabot.yml (replace the existing one).
+#
+# Why this exists: the earlier version opened a separate pull request for every package, including
+# TipTap 2 -> 3 upgrades one package at a time. TipTap 3 is a breaking release that needs every
+# TipTap package upgraded together plus code changes, so each of those builds failed, and every
+# pull request also started a Cloudflare preview build, which queued up your real deployments.
 version: 2
 updates:
   - package-ecosystem: npm
     directory: /
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      # All TipTap packages move together, in a single pull request.
+      tiptap:
+        patterns: ['@tiptap/*']
+        update-types: [minor, patch]
+      # Everything else that is a safe update arrives as one pull request.
+      safe-updates:
+        update-types: [minor, patch]
+        exclude-patterns: ['@tiptap/*']
+    ignore:
+      # Stay on TipTap 2 until you choose to migrate to 3 on purpose.
+      - dependency-name: '@tiptap/*'
+        update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    open-pull-requests-limit: 1
