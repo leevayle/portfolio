@@ -33,10 +33,16 @@ export function configProblem(env) {
 }
 export const isConfigured = (env) => !configProblem(env);
 
-export async function passwordMatches(env, attempt) {
-  // Compare HMAC digests so length and timing reveal nothing about the password.
-  const [a, b] = await Promise.all([hmac('pw-check', String(attempt)), hmac('pw-check', env.ADMIN_PASSWORD)]);
-  return same(a, b);
+export function passwordMatches(env, attempt) {
+  // The owner password is a Cloudflare secret, so compare the plain values directly.
+  // Encode both values and loop over the maximum length without short-circuiting.
+  const a = enc.encode(String(attempt));
+  const b = enc.encode(String(env.ADMIN_PASSWORD || ''));
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    diff |= (a[i] || 0) ^ (b[i] || 0);
+  }
+  return diff === 0;
 }
 
 const TEAM_KEY = 'team:users';

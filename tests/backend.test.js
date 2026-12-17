@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { authenticate, configProblem } from '../functions/_lib/auth.js';
+import { authenticate, configProblem, passwordMatches } from '../functions/_lib/auth.js';
 import { sameOrigin } from '../functions/_lib/http.js';
 import { secure } from '../functions/_lib/security.js';
 import { clip, esc, plain } from '../functions/_lib/seo.js';
@@ -38,6 +38,16 @@ describe('team login and roles', () => {
       },
     };
   }
+
+  it('checks the owner password directly and team passwords through their KV hashes', async () => {
+    const env = mockEnv();
+    expect(passwordMatches(env, 'owner-password-is-long')).toBe(true);
+    expect(passwordMatches(env, 'wrong-password')).toBe(false);
+    await expect(authenticate(env, '', 'owner-password-is-long')).resolves.toMatchObject({
+      ok: true,
+      user: { id: 'owner', role: 'owner' },
+    });
+  });
 
   it('creates a member with the chosen role and authenticates case-insensitive email', async () => {
     const env = mockEnv();
