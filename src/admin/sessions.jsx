@@ -3,6 +3,7 @@ import { Monitor, Smartphone } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { formatDate, timeAgo } from '../lib/util.js';
 import { Notice, useToast } from './ui.jsx';
+import { roleLabel } from '../../functions/_lib/roles.js';
 
 function describeDevice(ua = '') {
   const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
@@ -59,14 +60,14 @@ export default function SessionsPanel() {
       <div className="panel-head">
         <div>
           <h2 id="sessions-title">Active sessions</h2>
-          <p className="field-hint">Everywhere you are signed in to this admin. Sessions end by themselves after 7 days. If you don't recognise one, sign it out and change your password.</p>
+          <p className="field-hint">Everyone who is signed in to this admin, and on which device. Sessions end by themselves after 7 days. If you don't recognise one, sign it out and change that password.</p>
         </div>
         <div className="row wrap">
           <button type="button" className="btn-a secondary" disabled={!others || Boolean(busy)} onClick={() => revokeMany('others')}>
-            {busy === 'others' ? 'Signing out…' : 'Sign out other devices'}
+            {busy === 'others' ? 'Signing out…' : 'Sign out everyone else'}
           </button>
           <button type="button" className="btn-a ghost danger" disabled={Boolean(busy)} onClick={() => revokeMany('all')}>
-            {busy === 'all' ? 'Signing out…' : 'Sign out everywhere'}
+            {busy === 'all' ? 'Signing out…' : 'Sign out everyone, including me'}
           </button>
         </div>
       </div>
@@ -87,8 +88,8 @@ export default function SessionsPanel() {
               <li key={s.id} data-current={s.current}>
                 <Icon size={22} aria-hidden="true" className="session-icon" />
                 <div className="session-main">
-                  <strong>{d.label} {s.current && <span className="badge" data-kind="live">This device</span>}</strong>
-                  <span>{place}{s.ip ? ` · ${s.ip}` : ''}</span>
+                  <strong>{s.name || 'Owner'} <span className="who-role">{roleLabel(s.role)}</span> {s.current && <span className="badge" data-kind="live">This device</span>}</strong>
+                  <span>{d.label} · {place}{s.ip ? ` · ${s.ip}` : ''}</span>
                   <span>Signed in {formatDate(s.createdAt)} · Active {timeAgo(s.lastSeen)}</span>
                 </div>
                 {s.current ? (

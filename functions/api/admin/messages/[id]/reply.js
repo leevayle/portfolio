@@ -1,4 +1,6 @@
 import { json, fail, readJson } from '../../../../_lib/http.js';
+import { metaOf } from '../../../../_lib/messages.js';
+import { actorOf, logAudit } from '../../../../_lib/audit.js';
 
 function escapeHtml(s) {
   return String(s || '')
@@ -46,7 +48,7 @@ function buildHtml({ body, buttonLabel, buttonUrl, includeOriginal, original }) 
 </body></html>`;
 }
 
-export async function onRequestPost({ request, env, params }) {
+export async function onRequestPost({ request, env, params, data: ctxData }) {
   if (!env.RESEND_API_KEY) {
     return fail(503, 'not_configured', 'Add RESEND_API_KEY in Cloudflare secrets to send email from the app. See SECURITY.md.');
   }
@@ -111,7 +113,7 @@ export async function onRequestPost({ request, env, params }) {
     return fail(502, 'send_failed', msg);
   }
 
-  const data = await res.json().catch(() => ({}));
+  const sent = await res.json().catch(() => ({}));
 
   // Store a lightweight reply log on the message if present
   if (original) {
@@ -121,14 +123,17 @@ export async function onRequestPost({ request, env, params }) {
       subject,
       to,
       preview: textBody.slice(0, 160),
-      resendId: data?.id || '',
+      resendId: sent?.id || '',
     });
     try {
+      // Keep the key's metadata, or the inbox would have to read every message in full again.
       await env.PORTFOLIO.put(`msg:${id}`, JSON.stringify(original), {
         expirationTtl: 60 * 60 * 24 * 365,
+        metadata: metaOf(original),
       });
     } catch { /* non-fatal */ }
   }
 
-  return json({ ok: true, id: data?.id || null });
+  await logAudit(env, actorOf(ctxData?.session, request), { action: 'message.reply', detail: `Replied to ${to}` });
+  return json({ ok: true, id: sent?.id || null });
 }

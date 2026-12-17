@@ -48,7 +48,19 @@ Read **SECURITY.md** once after your first deploy. It lists what the code alread
 - **CV:** add one CV per area, for example Digital marketing and Software development, and upload a PDF or Word file for each. Visitors see a **Download CV** button on the home and About pages. Hovering it (or tapping on a phone) opens a menu where they pick a CV and press Download. With only one published CV the button downloads it directly. A version with no file, or set to Draft, is not shown and its file cannot be fetched. Replacing a file deletes the old one. Files can be up to 10 MB.
 - **Messages:** what visitors send from the contact form, kept for a year. The Messages link shows a red bubble with the number of unread messages, which also appears in the browser tab title. It refreshes every minute.
 - **Media:** every uploaded image. Images that are in use cannot be deleted.
-- **Team roles:** choose Journal/posts, Site content, Messages, Admin or Superadmin when adding a member. Journal/posts members only see and edit journal content (with access to images and videos used by posts); Site content members manage projects, services, About and CV; Messages members only see the inbox. Admins can manage the rest of the site but not team members, sessions or backups. Superadmins can manage everything, including team access and security settings. The owner account always has full access.
+- **Settings** has its own address for every tab: `/admin/settings/site`, `/contact`, `/search`, `/security`, `/team` and `/backup`. Bookmark or share the one you use most.
+- **Team** (Settings, Team): add people with a name, email, role and password (use Generate for a strong one; the details are shown once so you can copy them). Change a role, reset a password, suspend or remove someone at any time, and they are signed out immediately. Roles are enforced on the server, not just hidden in the menu:
+
+  | Role | Can use |
+  |---|---|
+  | Journal / posts | Journal posts, and uploading pictures and videos for them. Nothing else. |
+  | Site content | Projects, services, About, CVs and media. |
+  | Messages | The inbox and replies. Nothing else. |
+  | Admin | Everything except team, security sessions and backups. Cannot clear analytics. |
+  | Superadmin / Owner | Everything. The owner signs in with the Cloudflare password. |
+
+  Everyone can change their own password from **Your account** (click your name at the top of the sidebar). Team passwords are salted and need at least 12 characters.
+- **Audit log:** the bottom of Analytics shows the 5 newest entries, and **See all** opens the full list (the latest 300). It records sign-ins, publishing, unpublishing, deleting, settings changes, restores, team changes and session sign-outs: who, what and when. Autosaves and drafts aren't logged, so it stays readable and cheap.
 - Deleting a project, service or post can be undone from the message that appears for 10 seconds.
 - Changes appear on the public site within about 20 seconds.
 
@@ -117,7 +129,12 @@ public/               static files and sample images
 
 - Uploaded videos are stored in KV like images, so keep them short. Use a YouTube or Vimeo embed for anything long.
 - Optional: set an environment variable `SITE_URL` (for example `https://leevayle.com`) in Cloudflare if you'd rather not set the Site address in the admin. The admin setting wins when both exist.
-- Free-plan KV allows 1,000 writes a day. Every save in the admin is one write, and each image upload is one write.
+- **Free-plan budget.** Cloudflare's free plan allows 100,000 Function requests, 100,000 storage reads and **1,000 storage writes, lists and deletes** a day. The app is built to stay far below that:
+  - Static files never run Functions, and every public page already contains its own data, so a visit is one request instead of three.
+  - Visit statistics are sent once per visit (when the visitor leaves), skip crawlers, count each page once per visit, and stop recording after 120 visits a day so they can never use up the writes your admin needs. For exact traffic numbers switch on Cloudflare Web Analytics (free, no code).
+  - Saving something identical writes nothing. Autosave waits for a pause and runs at most every 20 seconds. The audit log only writes for real events. Backups write once a day.
+  - The inbox is checked every 5 minutes (only while the tab is visible), and the media list is remembered for 10 minutes.
+  - If you ever see "storage is busy" it means a daily limit was reached. It resets at 00:00 UTC.
 - Static files (`/assets`, `/images`) are excluded from Functions in `public/_routes.json`, so they are free and unmetered; only pages and the API run Functions. If you add a new folder of static files, add it to that file's `exclude` list.
 - Fonts and images are always built as real files (never embedded), because the Content Security Policy only allows files from your own site.
 - Public pages are cached for 30 seconds, so changes can take up to about a minute to appear everywhere.

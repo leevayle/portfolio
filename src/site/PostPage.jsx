@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { api } from '../lib/api.js';
-import { useContent } from '../lib/content.jsx';
+import { embeddedPost, useContent } from '../lib/content.jsx';
 import { useTitle } from '../lib/useTitle.js';
 import { PageSkeleton } from './parts.jsx';
 import PostView from './PostView.jsx';
@@ -10,9 +10,11 @@ import NotFound from './NotFound.jsx';
 export default function PostPage() {
   const { id } = useParams();
   const { loading } = useContent();
-  const [state, setState] = useState({ status: 'loading', post: null });
+  const initial = embeddedPost();
+  const [state, setState] = useState(initial?.id === id ? { status: 'ready', post: initial } : { status: 'loading', post: null });
 
   useEffect(() => {
+    if (state.status === 'ready' && state.post?.id === id) return undefined; // came with the page
     let alive = true;
     setState({ status: 'loading', post: null });
     api.getPost(id).then(

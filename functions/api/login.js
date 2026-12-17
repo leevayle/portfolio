@@ -1,3 +1,4 @@
+import { actorOf, logAudit } from '../_lib/audit.js';
 import { json, fail, readJson, requireKV, sameOrigin } from '../_lib/http.js';
 import { configProblem, createSession, authenticate } from '../_lib/auth.js';
 
@@ -27,6 +28,7 @@ export async function onRequestPost({ request, env }) {
     return fail(401, 'wrong_password', 'Email or password is not right.');
   }
 
+  await logAudit(env, { ...result.user, ip: request.headers.get('CF-Connecting-IP') || '' }, { action: 'auth.login', detail: 'Signed in to the admin' });
   return json(
     { ok: true, user: { email: result.user.email, name: result.user.name, role: result.user.role } },
     200,

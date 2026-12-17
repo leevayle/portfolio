@@ -31,7 +31,7 @@ export function AdminProvider({ onSignedOut, user, children }) {
   }, [load]);
 
   const save = useCallback(
-    (mutate) => {
+    (mutate, reason) => {
       const run = async () => {
         // Cloudflare KV allows one write per second to the same key, so never save faster than that.
         const wait = 1100 - (Date.now() - lastSave.current);
@@ -39,7 +39,7 @@ export function AdminProvider({ onSignedOut, user, children }) {
         const next = structuredClone(docRef.current);
         mutate(next);
         try {
-          const { content } = await api.saveContent(next);
+          const { content } = await api.saveContent(next, reason);
           lastSave.current = Date.now();
           docRef.current = content;
           setState((s) => ({ ...s, doc: content }));
@@ -61,7 +61,7 @@ export function AdminProvider({ onSignedOut, user, children }) {
     const rev = d.rev; // keep the current revision so the server accepts the change
     Object.keys(d).forEach((k) => delete d[k]);
     Object.assign(d, withDefaults(content, defaultContent), { rev });
-  }), [save]);
+  }, 'restore'), [save]);
 
   return <AdminContext.Provider value={{ ...state, user, save, restore, reload: load }}>{children}</AdminContext.Provider>;
 }

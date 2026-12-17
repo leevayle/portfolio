@@ -32,9 +32,21 @@ const send = (method, path, body) =>
   });
 
 // The media library is read often (Overview, Media, pickers) but changes rarely, so keep it for a few minutes.
+const MEDIA_TTL = 10 * 60 * 1000;
+const MEDIA_KEY = 'lv-media-list';
 let mediaCache = { at: 0, data: null };
-const MEDIA_TTL = 5 * 60 * 1000;
-const dropMediaCache = () => { mediaCache = { at: 0, data: null }; };
+const dropMediaCache = () => {
+  mediaCache = { at: 0, data: null };
+  try { sessionStorage.removeItem(MEDIA_KEY); } catch { /* storage blocked */ }
+};
+function readMediaCache() {
+  if (mediaCache.data && Date.now() - mediaCache.at < MEDIA_TTL) return mediaCache.data;
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(MEDIA_KEY) || 'null');
+    if (saved && Date.now() - saved.at < MEDIA_TTL) { mediaCache = saved; return saved.data; }
+  } catch { /* ignore */ }
+  return null;
+}
 
 export const api = {
   publicContent: () => request('/api/content'),
@@ -48,12 +60,14 @@ export const api = {
   revokeSession: (id) => send('DELETE', `/api/admin/sessions/${id}`),
   revokeSessions: (scope) => send('DELETE', `/api/admin/sessions?scope=${scope}`),
   getContent: () => request('/api/admin/content'),
-  saveContent: (content) => send('PUT', '/api/admin/content', { content }),
+  saveContent: (content, reason) => send('PUT', '/api/admin/content', { content, reason }),
 
   listMedia: async () => {
-    if (mediaCache.data && Date.now() - mediaCache.at < MEDIA_TTL) return mediaCache.data;
+    const cached = readMediaCache();
+    if (cached) return cached;
     const data = await request('/api/admin/media');
     mediaCache = { at: Date.now(), data };
+    try { sessionStorage.setItem(MEDIA_KEY, JSON.stringify(mediaCache)); } catch { /* storage blocked */ }
     return data;
   },
   uploadMedia: (blob, name) =>
@@ -97,12 +111,7 @@ export const api = {
   createTeamUser: (body) => send('POST', '/api/admin/team', body),
   deleteTeamUser: (id) => send('DELETE', `/api/admin/team?id=${encodeURIComponent(id)}`),
 
-  track: (payload) =>
-    fetch('/api/track', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-      credentials: 'same-origin',
-      keepalive: true,
-    }).catch(() => {}),
+  updateTeamUser: (id, body) => send('PATCH', `/api/admin/team?id=${encodeURIComponent(id)}`, body),
+  changePassword: (currentPassword, newPassword) => send('POST', '/api/admin/account', { currentPassword, newPassword }),
+  getAudit: (limit = 100) => request(`/api/admin/audit?limit=${limit}`),
 };

@@ -7,10 +7,12 @@ import { formatBytes } from '../lib/util.js';
 import { ThemeSwitch } from '../site/parts.jsx';
 import { AdminProvider, useAdmin } from './store.jsx';
 import { Notice, ToastProvider } from './ui.jsx';
-import { normalizeRole } from '../../functions/_lib/roles.js';
+import { canViewArea, homePathFor, normalizeRole, roleLabel } from '../../functions/_lib/roles.js';
 import Overview from './overview.jsx';
 import { Cvs, Journal, Projects, Services } from './collections.jsx';
-import { About, Settings } from './profile.jsx';
+import { About } from './profile.jsx';
+import Settings from './SettingsPage.jsx';
+import Account from './account.jsx';
 import Messages, { MessagesProvider, useMessages } from './inbox.jsx';
 import MessageDetail from './MessageDetail.jsx';
 import PostEditor from './PostEditor.jsx';
@@ -93,17 +95,18 @@ function Login({ onDone, notice }) {
   );
 }
 
+// Each entry belongs to an area. The same permission map the server uses decides who sees it.
 const NAV = [
-  ['/admin', 'Overview', LayoutDashboard, true],
-  ['/admin/projects', 'Projects', FolderOpen],
-  ['/admin/services', 'Services', Sparkles],
-  ['/admin/about', 'About', User],
-  ['/admin/cv', 'CV', FileText],
-  ['/admin/journal', 'Journal', PenLine],
-  ['/admin/messages', 'Messages', Inbox],
-  ['/admin/media', 'Media', Images],
-  ['/admin/analytics', 'Analytics', BarChart3],
-  ['/admin/settings', 'Settings', Cog],
+  ['/admin', 'Overview', LayoutDashboard, 'overview', true],
+  ['/admin/projects', 'Projects', FolderOpen, 'projects'],
+  ['/admin/services', 'Services', Sparkles, 'services'],
+  ['/admin/about', 'About', User, 'about'],
+  ['/admin/cv', 'CV', FileText, 'cv'],
+  ['/admin/journal', 'Journal', PenLine, 'journal'],
+  ['/admin/messages', 'Messages', Inbox, 'messages'],
+  ['/admin/media', 'Media', Images, 'media'],
+  ['/admin/analytics', 'Analytics', BarChart3, 'analytics'],
+  ['/admin/settings', 'Settings', Cog, 'settings'],
 ];
 
 const FREE_KV_BYTES = 1024 * 1024 * 1024;
@@ -113,33 +116,31 @@ function Shell({ onSignOut, user }) {
   const messages = useMessages();
   const { pathname } = useLocation();
   const role = normalizeRole(user?.role);
-  const journalOnly = role === 'journal';
-  const contentOnly = role === 'content';
-  const messagesOnly = role === 'messages';
+  const can = (area) => canViewArea(role, area);
+  const home = homePathFor(role);
   const unread = messages.items.filter((m) => !m.read).length;
   const wide = /^\/admin\/journal\/.+/.test(pathname);
   const [mediaBytes, setMediaBytes] = useState(null);
+  const showStorage = can('media');
 
   useEffect(() => {
     document.title = `${unread ? `(${unread}) ` : ''}Admin · Leevayle`;
   }, [unread]);
 
+  // The storage figure comes from the media list, which is kept for 10 minutes so reloading the
+  // admin does not ask the server again.
   useEffect(() => {
-    if (status !== 'ready' || journalOnly || messagesOnly) return;
+    if (status !== 'ready' || !showStorage) return;
     api.listMedia().then(
       ({ items }) => setMediaBytes((items || []).reduce((sum, m) => sum + (m.size || 0), 0)),
       () => setMediaBytes(0)
     );
-  }, [status, journalOnly, messagesOnly]);
+  }, [status, showStorage]);
 
   const usedPct = mediaBytes == null ? 0 : Math.max(1, Math.min(100, (mediaBytes / FREE_KV_BYTES) * 100));
-  const visibleNav = NAV.filter(([to]) => {
-    if (journalOnly) return to === '/admin/journal';
-    if (messagesOnly) return to === '/admin/messages';
-    if (contentOnly) return ['/admin/projects', '/admin/services', '/admin/about', '/admin/cv', '/admin/media'].includes(to);
-    return true;
-  });
-  const home = journalOnly ? '/admin/journal' : messagesOnly ? '/admin/messages' : contentOnly ? '/admin/projects' : '/admin';
+  const visibleNav = NAV.filter(([, , , area]) => can(area));
+  // A page for a role that may not see it sends them home instead of showing it.
+  const guard = (area, element) => (can(area) ? element : <Navigate to={home} replace />);
 
   return (
     <div className="admin">
@@ -148,9 +149,16 @@ function Shell({ onSignOut, user }) {
           <strong className="side-brand">Admin</strong>
           <ThemeSwitch />
         </div>
+        <NavLink to="/admin/account" className="side-user" title="Your account">
+          <span className="side-avatar" aria-hidden="true">{(user?.name || user?.email || '?').trim().charAt(0).toUpperCase()}</span>
+          <span className="side-user-text">
+            <strong>{user?.name || 'Signed in'}</strong>
+            <span>{roleLabel(role)}</span>
+          </span>
+        </NavLink>
         <nav aria-label="Admin">
           <ul>
-            {visibleNav.map(([to, label, Icon, end]) => (
+            {visibleNav.map(([to, label, Icon, , end]) => (
               <li key={to}>
                 <NavLink to={to} end={end}>
                   <Icon size={18} aria-hidden="true" /> {label}
@@ -163,8 +171,8 @@ function Shell({ onSignOut, user }) {
             ))}
           </ul>
         </nav>
-        <div className="side-foot">
-          {!journalOnly && !messagesOnly && (
+        <div className="side-bottom">
+          {showStorage && (
             <div className="side-storage" aria-label="Storage usage">
               <div className="meter" role="img" aria-label={mediaBytes == null ? 'Loading storage' : `Images use ${formatBytes(mediaBytes)} of 1 GB`}>
                 <span style={{ width: `${usedPct}%` }} />
@@ -174,8 +182,10 @@ function Shell({ onSignOut, user }) {
               </p>
             </div>
           )}
-          <a href="/" target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> View site<span className="sr-only"> (opens in a new tab)</span></a>
-          <button type="button" onClick={onSignOut}><LogOut size={16} aria-hidden="true" /> Sign out</button>
+          <div className="side-foot">
+            <a href="/" target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden="true" /> View site<span className="sr-only"> (opens in a new tab)</span></a>
+            <button type="button" onClick={onSignOut}><LogOut size={16} aria-hidden="true" /> Sign out</button>
+          </div>
         </div>
       </aside>
 
@@ -188,49 +198,26 @@ function Shell({ onSignOut, user }) {
         )}
         {status === 'ready' && (
           <Routes>
-            {journalOnly ? (
-              <>
-                <Route path="journal" element={<Journal />} />
-                <Route path="journal/:id" element={<PostEditor />} />
-                <Route path="*" element={<Navigate to={home} replace />} />
-              </>
-            ) : messagesOnly ? (
-              <>
-                <Route path="messages" element={<Messages />} />
-                <Route path="messages/:id" element={<MessageDetail />} />
-                <Route path="*" element={<Navigate to={home} replace />} />
-              </>
-            ) : contentOnly ? (
-              <>
-                <Route index element={<Navigate to={home} replace />} />
-                <Route path="projects" element={<Projects />} />
-                <Route path="services" element={<Services />} />
-                <Route path="about" element={<About />} />
-                <Route path="cv" element={<Cvs />} />
-                <Route path="media" element={<Media />} />
-                <Route path="*" element={<Navigate to={home} replace />} />
-              </>
-            ) : (
-              <>
-                <Route index element={<Overview />} />
-                <Route path="projects" element={<Projects />} />
-                <Route path="services" element={<Services />} />
-                <Route path="about" element={<About />} />
-                <Route path="cv" element={<Cvs />} />
-                <Route path="journal" element={<Journal />} />
-                <Route path="journal/:id" element={<PostEditor />} />
-                <Route path="messages" element={<Messages />} />
-                <Route path="messages/:id" element={<MessageDetail />} />
-                <Route path="media" element={<Media />} />
-                <Route path="analytics" element={<Analytics />} />
-                <Route path="analytics/views" element={<Analytics section="views" />} />
-                <Route path="analytics/views/:ip" element={<Analytics section="device" />} />
-                <Route path="analytics/downloads" element={<Analytics section="downloads" />} />
-                <Route path="analytics/countries" element={<Analytics section="countries" />} />
-                <Route path="settings" element={<Settings />} />
-                <Route path="*" element={<Navigate to="/admin" replace />} />
-              </>
-            )}
+            <Route index element={can('overview') ? <Overview role={role} /> : <Navigate to={home} replace />} />
+            <Route path="projects" element={guard('projects', <Projects />)} />
+            <Route path="services" element={guard('services', <Services />)} />
+            <Route path="about" element={guard('about', <About />)} />
+            <Route path="cv" element={guard('cv', <Cvs />)} />
+            <Route path="journal" element={guard('journal', <Journal />)} />
+            <Route path="journal/:id" element={guard('journal', <PostEditor />)} />
+            <Route path="messages" element={guard('messages', <Messages />)} />
+            <Route path="messages/:id" element={guard('messages', <MessageDetail />)} />
+            <Route path="media" element={guard('media', <Media />)} />
+            <Route path="analytics" element={guard('analytics', <Analytics role={role} />)} />
+            <Route path="analytics/views" element={guard('analytics', <Analytics section="views" />)} />
+            <Route path="analytics/views/:ip" element={guard('analytics', <Analytics section="device" />)} />
+            <Route path="analytics/downloads" element={guard('analytics', <Analytics section="downloads" />)} />
+            <Route path="analytics/countries" element={guard('analytics', <Analytics section="countries" />)} />
+            <Route path="analytics/audit" element={guard('audit', <Analytics section="audit" />)} />
+            <Route path="settings" element={guard('settings', <Navigate to="/admin/settings/site" replace />)} />
+            <Route path="settings/:tab" element={guard('settings', <Settings role={role} />)} />
+            <Route path="account" element={<Account user={user} />} />
+            <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>
         )}
       </main>
@@ -287,7 +274,7 @@ export default function AdminApp() {
   return (
     <ToastProvider>
       <AdminProvider onSignedOut={signedOut} user={auth.user}>
-        <MessagesProvider enabled={['owner', 'admin', 'superadmin', 'messages'].includes(normalizeRole(auth.user?.role))}>
+        <MessagesProvider enabled={canViewArea(auth.user?.role, 'messages')}>
           <Shell onSignOut={signOut} user={auth.user} />
         </MessagesProvider>
       </AdminProvider>

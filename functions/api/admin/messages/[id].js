@@ -1,5 +1,6 @@
 import { json, fail, readJson } from '../../../_lib/http.js';
 import { metaOf } from '../../../_lib/messages.js';
+import { actorOf, logAudit } from '../../../_lib/audit.js';
 
 const TTL = 60 * 60 * 24 * 365;
 
@@ -19,7 +20,8 @@ export async function onRequestPatch({ params, request, env }) {
   return json({ item: msg });
 }
 
-export async function onRequestDelete({ params, env }) {
+export async function onRequestDelete({ params, request, env, data }) {
   await env.PORTFOLIO.delete(`msg:${params.id}`);
+  await logAudit(env, actorOf(data?.session, request), { action: 'message.delete', detail: 'Deleted a message' });
   return json({ ok: true });
 }

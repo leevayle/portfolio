@@ -1,6 +1,7 @@
 import { DEFAULTS, absolute, baseUrl, clip, esc, isLive, jsonLd, loadDoc } from './_lib/seo.js';
 import { describeError } from './_lib/http.js';
 import { secure } from './_lib/security.js';
+import { embed, publicContent, publicPost } from './_lib/public.js';
 
 const STATIC = {
   '/about': (n) => ({ title: `About · ${n}` }),
@@ -134,7 +135,16 @@ async function handle(ctx) {
     .on('title', { element(e) { if (m.title) e.setInnerContent(m.title); } })
     .on('meta[name="description"]', { element(e) { e.remove(); } })
     .on('head', { element(e) { e.append(tags(m, site, base), { html: true }); } })
-    .on('div#root', { element(e) { if (m.rootHtml) e.setInnerContent(m.rootHtml, { html: true }); } })
+    .on('div#root', {
+      element(e) {
+        if (m.rootHtml) e.setInnerContent(m.rootHtml, { html: true });
+        // Hand the page its data now, so it needs no extra requests to show your content.
+        if (doc && m.status === 200) {
+          const post = path.startsWith('/journal/') ? publicPost(doc, path.slice(9)) : null;
+          e.after(`<script type="application/json" id="lv-data">${embed({ content: publicContent(doc), post })}</script>`, { html: true });
+        }
+      },
+    })
     .transform(new Response(res.body, { status: m.status, headers: res.headers }));
 }
 

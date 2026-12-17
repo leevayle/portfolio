@@ -40,9 +40,28 @@ export async function passwordMatches(env, attempt) {
 }
 
 const TEAM_KEY = 'team:users';
+export const MIN_TEAM_PASSWORD = 12;
 
+const randomHex = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+// Legacy format (no salt). Still accepted, and upgraded the first time that member signs in.
 export async function hashPassword(env, password) {
   return hmac(env.AUTH_SECRET, `team-pw:${password}`);
+}
+
+// Current format: a random salt per member plus the server secret as a pepper.
+export async function hashPasswordSalted(env, password) {
+  const salt = randomHex(16);
+  return `v2$${salt}$${await hmac(env.AUTH_SECRET, `team-pw:${salt}:${password}`)}`;
+}
+
+export async function passwordOk(env, stored, attempt) {
+  if (!stored) return false;
+  if (stored.startsWith('v2$')) {
+    const [, salt, hash] = stored.split('$');
+    return same(await hmac(env.AUTH_SECRET, `team-pw:${salt}:${attempt}`), hash || '');
+  }
+  return same(await hashPassword(env, attempt), stored);
 }
 
 export async function loadTeamUsers(env) {
@@ -71,14 +90,36 @@ export async function authenticate(env, email, password) {
   if (em && pw) {
     const users = await loadTeamUsers(env);
     const found = users.find((u) => String(u.email || '').trim().toLowerCase() === em);
-    if (found) {
-      const attempt = await hashPassword(env, pw);
-      if (found.passwordHash && same(attempt, found.passwordHash)) {
-        return { ok: true, user: { id: found.id, email: em, name: found.name || em, role: normalizeRole(found.role) } };
+    if (found && !found.disabled && (await passwordOk(env, found.passwordHash, pw))) {
+      if (!found.passwordHash.startsWith('v2$')) {
+        // Upgrade an old hash to the salted format (one write, once per member).
+        try {
+          found.passwordHash = await hashPasswordSalted(env, pw);
+          await saveTeamUsers(env, users);
+        } catch { /* signing in matters more than upgrading */ }
       }
+      return { ok: true, user: { id: found.id, email: em, name: found.name || em, role: normalizeRole(found.role) } };
     }
   }
   return { ok: false };
+}
+
+// Signs a person out everywhere (or everywhere except one session). Used when their role or password
+// changes, or they are removed, so a removed member cannot stay signed in.
+export async function revokeUserSessions(env, userId, exceptId = '') {
+  let cursor;
+  let count = 0;
+  do {
+    const page = await env.PORTFOLIO.list({ prefix: 'sess:', cursor, limit: 1000 });
+    for (const k of page.keys) {
+      if (k.metadata?.userId === userId && k.metadata.id !== exceptId) {
+        await env.PORTFOLIO.delete(k.name);
+        count++;
+      }
+    }
+    cursor = page.list_complete ? undefined : page.cursor;
+  } while (cursor);
+  return count;
 }
 
 const secureFlag = (request) => (new URL(request.url).hostname === 'localhost' ? '' : '; Secure');

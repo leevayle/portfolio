@@ -1,6 +1,7 @@
 import { json, fail, readJson } from '../../_lib/http.js';
 import { validateContent } from '../../_lib/validate.js';
 import { contentSectionsForRole } from '../../_lib/roles.js';
+import { actorOf, logAudit, summarizeContentChange, unchanged } from '../../_lib/audit.js';
 import { defaultContent } from '../../../src/data/defaultContent.js';
 
 export async function onRequestGet({ env, data }) {
@@ -18,7 +19,7 @@ export async function onRequestGet({ env, data }) {
 }
 
 // Saves the full content document. `rev` guards against two tabs overwriting each other.
-export async function onRequestPut({ request, env, data }) {
+export async function onRequestPut({ request, env, data, waitUntil }) {
   let body;
   try {
     body = await readJson(request, 4_000_000);
@@ -45,6 +46,9 @@ export async function onRequestPut({ request, env, data }) {
   const problem = validateContent(next);
   if (problem) return fail(422, 'invalid', problem);
 
+  // Saving something identical to what is stored costs no write at all.
+  if (stored && unchanged(stored, next)) return json({ content: stored });
+
   // Keep one backup per day (30 days), taken from the version about to be replaced.
   const today = new Date().toISOString().slice(0, 10);
   if (stored && (current.updatedAt || '').slice(0, 10) !== today) {
@@ -55,5 +59,14 @@ export async function onRequestPut({ request, env, data }) {
   next.rev = currentRev + 1;
   next.updatedAt = new Date().toISOString();
   await env.PORTFOLIO.put('content', JSON.stringify(next));
+
+  // Draft edits and autosaves are not events. Publishing, deleting and settings changes are.
+  const entries = body.reason === 'restore'
+    ? [{ action: 'backup.restore', detail: 'Restored the site from a backup' }]
+    : summarizeContentChange(current, next);
+  if (entries.length) {
+    const logged = logAudit(env, actorOf(data?.session, request), entries);
+    if (waitUntil) waitUntil(logged); else await logged;
+  }
   return json({ content: next });
 }

@@ -4,7 +4,8 @@ import { ChevronDown, Download, FileDown, Moon, Sun } from 'lucide-react';
 import { useTheme } from '../lib/theme.jsx';
 import { ServiceIcon } from '../lib/icons.jsx';
 import { api } from '../lib/api.js';
-import { formatBytes, getDeviceId } from '../lib/util.js';
+import { formatBytes } from '../lib/util.js';
+import { trackDownload as trackCvDownload } from '../lib/tracker.js';
 
 export function ThemeSwitch() {
   const { theme, toggle } = useTheme();
@@ -184,16 +185,7 @@ export function CvDownload({ cvs }) {
     timer.current = setTimeout(() => setOpen(false), 160);
   };
 
-  const trackDownload = (c) => {
-    api.track({
-      type: 'download',
-      path: typeof window !== 'undefined' ? window.location.pathname : '/',
-      ua: typeof navigator !== 'undefined' ? navigator.userAgent : '',
-      cvId: c.fileId || c.id,
-      cvLabel: c.title || 'CV',
-      deviceId: getDeviceId(),
-    });
-  };
+  const trackDownload = (c) => trackCvDownload({ cvId: c.fileId || c.id, cvLabel: c.title || 'CV', path: window.location.pathname });
 
   // One CV: no menu needed, the button downloads it directly.
   if (list.length === 1) {

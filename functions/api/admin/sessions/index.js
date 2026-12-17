@@ -1,5 +1,6 @@
 import { json } from '../../../_lib/http.js';
 import { clearCookie } from '../../../_lib/auth.js';
+import { actorOf, logAudit } from '../../../_lib/audit.js';
 
 export async function onRequestGet({ env, data }) {
   const items = [];
@@ -24,5 +25,6 @@ export async function onRequestDelete({ request, env, data }) {
     await env.PORTFOLIO.delete(k.name);
     revoked++;
   }
+  await logAudit(env, actorOf(data.session, request), { action: 'session.revoke', detail: scope === 'all' ? `Signed out all ${revoked} sessions` : `Signed out ${revoked} other ${revoked === 1 ? 'session' : 'sessions'}` });
   return json({ ok: true, revoked }, 200, scope === 'all' ? { 'Set-Cookie': clearCookie() } : {});
 }

@@ -16,6 +16,13 @@ No website can be made impossible to hack, and nobody can honestly promise that.
 - **Backups:** a daily copy for 30 days, plus download and restore under Settings.
 - **Dependencies:** `npm audit` runs on every push and every week, and Dependabot opens update pull requests.
 
+## Team access
+
+- Each person has their own email and password and a role. The server checks the role on every request, so a person can't reach another area by typing its address, and a Journal-only member who sends a save containing site settings has the extra parts ignored.
+- Changing someone's role, suspending them, resetting their password or removing them signs them out everywhere straight away.
+- Team passwords are salted (a different random value per person) and need 12+ characters. You can't be locked out by your team: the owner account signs in with the Cloudflare password and can't be removed or demoted.
+- The audit log (bottom of Analytics, **See all** for the full list) shows who signed in, published, deleted or changed something.
+
 ## Why the login has no lock-out counter
 
 A counter would need a storage write for every wrong guess, and anyone on the internet can make wrong guesses. That would let an attacker use up your free daily storage and lock *you* out. Guessing is stopped at Cloudflare's edge instead, using steps 1 and 2 below.

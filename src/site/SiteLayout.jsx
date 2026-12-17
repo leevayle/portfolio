@@ -3,7 +3,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useContent } from '../lib/content.jsx';
 import { api } from '../lib/api.js';
-import { getDeviceId, safeHref } from '../lib/util.js';
+import { safeHref } from '../lib/util.js';
+import { trackView } from '../lib/tracker.js';
 import { ThemeSwitch } from './parts.jsx';
 
 export default function SiteLayout() {
@@ -17,19 +18,8 @@ export default function SiteLayout() {
     window.scrollTo(0, 0);
   }, [pathname]);
 
-  // Lightweight analytics beacon for public pages (admin routes are not under this layout).
-  useEffect(() => {
-    if (pathname.startsWith('/admin')) return;
-    const isProject = pathname.startsWith('/portfolio/') && pathname !== '/portfolio';
-    api.track({
-      type: isProject ? 'project' : 'view',
-      path: pathname,
-      referrer: document.referrer || '',
-      ua: navigator.userAgent || '',
-      projectId: isProject ? pathname.split('/').pop() : '',
-      deviceId: getDeviceId(),
-    });
-  }, [pathname]);
+  // Counted once per page per visit and sent in one batch when the visitor leaves (see lib/tracker.js).
+  useEffect(() => trackView(pathname), [pathname]);
 
   const links = [
     ['/', 'Home'],

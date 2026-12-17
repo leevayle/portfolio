@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check, Circle, ExternalLink, FileText, FolderOpen, Images, Inbox, PenLine, Plus, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, Circle, ExternalLink, FileText, FolderOpen, Images, Inbox, PenLine, Plus, ShieldCheck, Users, Sparkles } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { formatBytes, formatDate, timeAgo } from '../lib/util.js';
 import { useAdmin } from './store.jsx';
@@ -38,15 +38,13 @@ function Checklist({ items }) {
   );
 }
 
-export default function Overview() {
+export default function Overview({ role }) {
   const { doc } = useAdmin();
   const { status: msgStatus, items: messages } = useMessages();
   const [media, setMedia] = useState(null);
-  const [sessions, setSessions] = useState(null);
 
   useEffect(() => {
     api.listMedia().then(({ items }) => setMedia(items), () => setMedia([]));
-    api.listSessions().then(({ items }) => setSessions(items), () => setSessions([]));
   }, []);
 
   const projects = count(doc.projects);
@@ -61,21 +59,21 @@ export default function Overview() {
   const mediaBytes = (media || []).reduce((sum, m) => sum + (m.size || 0), 0);
 
   const setup = [
-    [Boolean(doc.site.email), 'Add your email so visitors can reach you', '/admin/settings', 'Settings'],
+    [Boolean(doc.site.email), 'Add your email so visitors can reach you', '/admin/settings/contact', 'Settings'],
     [Boolean(doc.about.photo), 'Add your photo to the About page', '/admin/about', 'About'],
     [!doc.projects.some((p) => p.image.startsWith('/images/')), 'Replace the sample projects with your own work', '/admin/projects', 'Projects'],
     [doc.cvs.some((c) => c.fileId), 'Upload your CV', '/admin/cv', 'CV'],
-    [doc.site.socials.length > 0, 'Add your social links', '/admin/settings', 'Settings'],
+    [doc.site.socials.length > 0, 'Add your social links', '/admin/settings/contact', 'Settings'],
     [publishedPosts.length > 0, 'Publish your first Journal post', '/admin/journal/new', 'Write'],
   ];
   const doneCount = setup.filter(([d]) => d).length;
 
   const visibility = [
-    [!seo.noindex, 'Search engines are allowed to list your site', '/admin/settings', 'Settings'],
-    [Boolean(seo.url), 'Your site address is set', '/admin/settings', 'Settings'],
-    [Boolean(seo.description), 'Home page description is written', '/admin/settings', 'Settings'],
-    [Boolean(seo.image), 'A share image is set for social media', '/admin/settings', 'Settings'],
-    [Boolean(seo.googleVerification), 'Connected to Google Search Console', '/admin/settings', 'Settings'],
+    [!seo.noindex, 'Search engines are allowed to list your site', '/admin/settings/search', 'Settings'],
+    [Boolean(seo.url), 'Your site address is set', '/admin/settings/search', 'Settings'],
+    [Boolean(seo.description), 'Home page description is written', '/admin/settings/search', 'Settings'],
+    [Boolean(seo.image), 'A share image is set for social media', '/admin/settings/search', 'Settings'],
+    [Boolean(seo.googleVerification), 'Connected to Google Search Console', '/admin/settings/search', 'Settings'],
     [postsMissingDescription === 0, postsMissingDescription ? `${postsMissingDescription} published ${postsMissingDescription === 1 ? 'post has' : 'posts have'} no summary` : 'Every published post has a summary', '/admin/journal', 'Journal'],
   ];
 
@@ -201,13 +199,13 @@ export default function Overview() {
             <p className="field-hint">{media ? `Images use ${formatBytes(mediaBytes) || '0 KB'} of the 1 GB free storage. CVs and videos count too.` : 'Loading…'}</p>
           </section>
 
-          <section className="panel" aria-labelledby="sec-title">
-            <div className="panel-head"><h2 id="sec-title">Security</h2><Link to="/admin/settings">Manage</Link></div>
-            <p className="sec-line"><ShieldCheck size={18} aria-hidden="true" />
-              {sessions ? `${sessions.length} active ${sessions.length === 1 ? 'session' : 'sessions'}` : 'Loading…'}
-              {sessions && sessions.length > 1 && ` · ${sessions.length - 1} on other devices`}
-            </p>
-          </section>
+          {(role === 'owner' || role === 'superadmin') && (
+            <section className="panel" aria-labelledby="sec-title">
+              <div className="panel-head"><h2 id="sec-title">Security and team</h2></div>
+              <p className="sec-line"><ShieldCheck size={18} aria-hidden="true" /> <Link to="/admin/settings/security">Review who is signed in</Link></p>
+              <p className="sec-line"><Users size={18} aria-hidden="true" /> <Link to="/admin/settings/team">Manage team members</Link></p>
+            </section>
+          )}
         </div>
       </div>
     </>

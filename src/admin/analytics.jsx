@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Monitor, Smartphone, Globe, Download, Eye, MapPin, RefreshCw, ArrowLeft, Users } from 'lucide-react';
+import { Monitor, Smartphone, Globe, Download, Eye, MapPin, RefreshCw, ArrowLeft, Users, ScrollText } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { formatDate, timeAgo } from '../lib/util.js';
-import { Notice, useToast } from './ui.jsx';
+import { ConfirmDialog, Notice, useToast } from './ui.jsx';
 import { useTitle } from '../lib/useTitle.js';
 
 function describeDevice(ua = '') {
@@ -95,7 +95,74 @@ function Card({ to, icon: Icon, label, value, detail }) {
   );
 }
 
-function Dashboard({ data, onRefresh, onClear, busy }) {
+// ---- Audit log: who did what, newest first -----------------------------------------------------
+const AUDIT_LABELS = {
+  'auth.login': 'Security', 'account.password': 'Security', 'session.revoke': 'Security',
+  'content.publish': 'Content', 'content.unpublish': 'Content', 'content.update': 'Content', 'content.delete': 'Content',
+  'settings.update': 'Settings', 'backup.restore': 'Backup',
+  'team.add': 'Team', 'team.remove': 'Team', 'team.role': 'Team', 'team.suspend': 'Team', 'team.password': 'Team',
+  'media.delete': 'Media', 'cv.delete': 'Media', 'video.delete': 'Media',
+  'message.delete': 'Messages', 'message.reply': 'Messages', 'analytics.clear': 'Analytics',
+};
+const auditWho = (e) => e.actor?.name || e.actor?.email || 'Someone';
+
+function AuditRows({ items }) {
+  return (
+    <ul className="audit">
+      {items.map((e, i) => (
+        <li key={`${e.at}-${i}`}>
+          <time dateTime={e.at} title={new Date(e.at).toLocaleString()}>{timeAgo(e.at)}</time>
+          <span className="audit-what"><span className="audit-tag">{AUDIT_LABELS[e.action] || 'Action'}</span> {e.detail}</span>
+          <span className="audit-who">{auditWho(e)}{e.ip ? ` · ${e.ip}` : ''}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function AuditCard({ items, total }) {
+  return (
+    <section className="panel analytics-audit" aria-labelledby="audit-title">
+      <div className="panel-head">
+        <h2 id="audit-title"><ScrollText size={18} aria-hidden="true" style={{ verticalAlign: '-3px', marginRight: 8 }} />Recent audit log</h2>
+        <Link to="/admin/analytics/audit">{total > items.length ? `See all ${total}` : 'See more'}</Link>
+      </div>
+      {items.length === 0 ? <p className="field-hint">Nothing has been logged yet. Sign-ins, publishing, deleting and team changes will appear here.</p> : <AuditRows items={items} />}
+    </section>
+  );
+}
+
+function AuditPage() {
+  useTitle('Audit log · Analytics');
+  const [state, setState] = useState({ status: 'loading', items: [], total: 0, error: '' });
+  const load = useCallback(() => {
+    setState((s) => ({ ...s, status: 'loading' }));
+    api.getAudit(300).then(
+      ({ items, total }) => setState({ status: 'ready', items, total, error: '' }),
+      (e) => setState((s) => ({ ...s, status: 'error', error: e.message }))
+    );
+  }, []);
+  useEffect(load, [load]);
+  return (
+    <>
+      <div className="page-title">
+        <div>
+          <p style={{ margin: '0 0 6px' }}><Link to="/admin/analytics" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none', color: 'var(--text)', fontWeight: 700 }}><ArrowLeft size={16} /> Analytics</Link></p>
+          <h1>Audit log</h1>
+          <p>Who signed in, published, changed or deleted something. The latest 300 entries are kept. Autosaves and drafts aren't logged.</p>
+        </div>
+        <button type="button" className="btn-a secondary" onClick={load}><RefreshCw size={16} aria-hidden="true" /> Refresh</button>
+      </div>
+      {state.status === 'loading' && <p role="status">Loading the audit log…</p>}
+      {state.status === 'error' && <Notice kind="error"><p><strong>Could not load the audit log.</strong> {state.error}</p></Notice>}
+      {state.status === 'ready' && (
+        <section className="panel">{state.items.length ? <AuditRows items={state.items} /> : <p>Nothing has been logged yet.</p>}</section>
+      )}
+    </>
+  );
+}
+
+function Dashboard({ data, onRefresh, onClear, busy, canClear }) {
   useTitle('Analytics · Admin');
   const totals = data.totals || { visits: 0, uniqueIps: 0, uniqueDevices: 0, downloads: 0, projectViews: 0 };
   const byPath = data.byPath || {};
@@ -115,9 +182,13 @@ function Dashboard({ data, onRefresh, onClear, busy }) {
           <button type="button" className="btn-a secondary" onClick={onRefresh} disabled={busy}>
             <RefreshCw size={16} aria-hidden="true" /> Refresh
           </button>
-          <button type="button" className="btn-a ghost" onClick={onClear} disabled={busy}>Clear data</button>
+          {canClear && <button type="button" className="btn-a ghost" onClick={onClear} disabled={busy}>Clear data</button>}
         </div>
       </div>
+
+      {data.recording?.limited && (
+        <Notice kind="warn"><p><strong>Today's recording limit was reached.</strong> To protect your free Cloudflare storage allowance, up to {data.recording.dailyLimit} visits are recorded each day. Recording continues tomorrow. For unlimited traffic numbers, switch on Cloudflare Web Analytics (free).</p></Notice>
+      )}
 
       <div className="analytics-cards">
         <Card to="/admin/analytics/views" icon={Eye} label="Page views" value={totals.visits} detail="All recorded views" />
@@ -215,6 +286,8 @@ function Dashboard({ data, onRefresh, onClear, busy }) {
           )}
         </section>
       </div>
+
+      <AuditCard items={data.audit || []} total={data.auditTotal || 0} />
     </>
   );
 }
@@ -448,19 +521,20 @@ function CountriesList({ data }) {
   );
 }
 
-export default function Analytics({ section }) {
+export default function Analytics({ section, role }) {
   const toast = useToast();
   const { ip } = useParams();
   const { status, data, error, load } = useAnalyticsData();
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);
   const decodedIp = ip ? decodeURIComponent(ip) : '';
 
   async function clearAll() {
-    if (!window.confirm('Clear all analytics data? This cannot be undone.')) return;
     setBusy(true);
     try {
       await api.clearAnalytics();
       toast({ message: 'Analytics data cleared.' });
+      setAsking(false);
       load();
     } catch (e) {
       toast({ kind: 'error', message: e.message || 'Could not clear analytics.' });
@@ -478,9 +552,17 @@ export default function Analytics({ section }) {
     );
   }
 
+  if (section === 'audit') return <AuditPage />;
   if (section === 'device' && decodedIp) return <DeviceDetail data={data} ip={decodedIp} />;
   if (section === 'views') return <ViewsList data={data} />;
   if (section === 'downloads') return <DownloadsList data={data} />;
   if (section === 'countries') return <CountriesList data={data} />;
-  return <Dashboard data={data} onRefresh={load} onClear={clearAll} busy={busy} />;
+  return (
+    <>
+      <Dashboard data={data} onRefresh={load} onClear={() => setAsking(true)} busy={busy} canClear={role === 'owner' || role === 'superadmin'} />
+      <ConfirmDialog open={asking} title="Clear all visitor statistics?" confirmLabel="Clear statistics" cancelLabel="Keep them" pendingLabel="Clearing…" pending={busy} onCancel={() => setAsking(false)} onConfirm={clearAll}>
+        <p>Page views, devices and CV download records are removed for good. This can't be undone.</p>
+      </ConfirmDialog>
+    </>
+  );
 }
